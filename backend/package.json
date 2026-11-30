@@ -5,7 +5,10 @@
     "scripts": {
         "start": "node --env-file=.env src/server.js",
         "start:local": "node src/server.js",
-        "test": "node --test"
+        "test": "node test/run-tests.js",
+        "test:unit": "node test/run-tests.js unit",
+        "test:integration": "node test/run-tests.js integration",
+        "test:coverage": "node test/run-tests.js coverage"
     },
     "dependencies": {
         "bcryptjs": "^3.0.2",
@@ -14,5 +17,11 @@
         "jsonwebtoken": "^9.0.2",
         "mongoose": "^9.0.0",
         "multer": "^2.0.2"
+    },
+    "devDependencies": {
+        "mongodb-memory-server": "^11.3.0"
+    },
+    "engines": {
+        "node": ">=22.12.0"
     }
 }
