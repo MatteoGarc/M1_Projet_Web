@@ -1,38 +1,19 @@
-/*
- * TP3 Mission 7 — extension backend facultative : tests de CONTRAT et de
- * SÉCURITÉ de l'API, sans modifier aucune route de `src/app.js`.
- *
- * Comment ces tests fonctionnent sans MongoDB ?
- * - `createApp()` construit l'application Express SANS ouvrir de connexion
- *   MongoDB (la connexion est faite dans `server.js`, jamais importé ici).
- * - Les cas 401 / 400 sont rejetés par le middleware `auth` ou par Multer
- *   AVANT tout accès à la base : aucun mock n'est nécessaire.
- * - Pour la pagination et la propriété des pistes, on remplace les méthodes
- *   du modèle Mongoose `Track` (`find`, `countDocuments`, `findOneAndDelete`,
- *   `findOne`, `create`) par de fausses implémentations avec
- *   `t.mock.method(...)` de `node:test`. Elles sont restaurées
- *   automatiquement à la fin de chaque test. On vérifie alors CE QUE la
- *   route demande à MongoDB (filtre, skip, limit…) et ce qu'elle répond.
- *
- * Les JWT utilisés sont signés ici avec le secret de DÉVELOPPEMENT par
- * défaut de `app.js` (ou `JWT_SECRET` s'il est défini dans l'environnement
- * du test). Aucun vrai secret ni vrai token n'est écrit dans ce fichier.
- */
 import test from "node:test";
+import { temporaryUploads, TEST_SECRET } from "../helpers/api.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
-import { createApp } from "../src/app.js";
-import { Track } from "../src/models/Track.js";
+import { createApp } from "../../src/app.js";
+import { Track } from "../../src/models/Track.js";
 
 // Même expression que dans app.js : le test signe ses tokens avec le secret
 // que l'application utilisera pour les vérifier.
-const SECRET = process.env.JWT_SECRET || "tp1-development-secret";
-// Même dossier que app.js (chemin relatif au dossier de lancement : backend/).
-const UPLOADS = path.resolve("data/uploads");
+const SECRET = TEST_SECRET;
+let uploads;
+let UPLOADS;
 
 const ALICE = new mongoose.Types.ObjectId().toString();
 const BOB = new mongoose.Types.ObjectId().toString();
@@ -40,12 +21,17 @@ const BOB = new mongoose.Types.ObjectId().toString();
 let server, base;
 
 test.before(async () => {
-  server = createApp().listen(0);
+  uploads = await temporaryUploads();
+  UPLOADS = uploads.directory;
+  server = createApp({ uploadsDir: UPLOADS, jwtSecret: SECRET }).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
-test.after(() => server.close());
+test.after(async () => {
+  if (server) await new Promise((resolve) => server.close(resolve));
+  if (uploads) await uploads.cleanup();
+});
 
 /** Crée un en-tête Authorization valide pour l'utilisateur `sub`. */
 function bearer(sub, options = { expiresIn: "2h" }, secret = SECRET) {
@@ -83,6 +69,7 @@ function fakeQuery(result) {
 test("401 sans JWT sur les routes protégées", async () => {
   const routes = [
     ["GET", "/api/users/me"],
+    ["PUT", "/api/users/me"],
     ["GET", "/api/tracks?page=1&limit=5"],
     ["POST", "/api/tracks"],
     ["GET", `/api/tracks/${new mongoose.Types.ObjectId()}/audio`],

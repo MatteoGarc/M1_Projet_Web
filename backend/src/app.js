@@ -8,26 +8,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
+import { parsePagination } from "./pagination.js";
 
-// Les fichiers audio restent sur le disque du serveur dans ce TP.
-// MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
-const UPLOADS = path.resolve("data/uploads");
-
-try {
-  // mkdirSync est utilisé au démarrage : l'application doit disposer de ce
-  // dossier avant de pouvoir accepter le premier upload.
-  fs.mkdirSync(UPLOADS, { recursive: true });
-  console.log(`[startup] Dossier des uploads prêt : ${UPLOADS}`);
-} catch (error) {
-  console.error("[startup] Impossible de créer le dossier des uploads", error);
-  throw error;
-}
-
-// Ce secret reste côté serveur. Il ne doit jamais être copié dans Angular.
-const SECRET = process.env.JWT_SECRET || "tp1-development-secret";
-
-// La taille maximale d'un fichier audio est de 25 Mo. Les fichiers plus gros
-// sont refusés par Multer avant d'être écrits sur le disque.
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
 // Les types MIME autorisés correspondent aux formats demandés dans le sujet.
@@ -40,91 +22,99 @@ const allowed = new Set([
   "audio/x-m4a",
 ]);
 
-/**
- * Crée un jeton JWT contenant uniquement l'identité nécessaire à l'API.
- * Le mot de passe n'est jamais placé dans le token. `sub` signifie subject
- * et contient l'identifiant MongoDB de l'utilisateur.
- */
-function token(user) {
-  console.log(`[auth] Création d'un token pour l'utilisateur ${user.id}`);
-  return jwt.sign({ sub: user.id, email: user.email }, SECRET, {
-    expiresIn: "2h",
-  });
-}
-
-/** Middleware Express qui protège les routes privées. */
-function auth(req, res, next) {
-  const raw = req.headers.authorization;
-
-  // Le token est transmis dans l'en-tête Authorization sous la forme
-    // "Authorization: Bearer <token>". Le préfixe "Bearer " est obligatoire pour que
-    // le middleware sache qu'il s'agit d'un JWT et non d'un autre type de jeton.
-  if (!raw?.startsWith("Bearer ")) {
-    console.warn(`[auth] Authorization absente pour ${req.method} ${req.path}`);
-    return res.status(401).json({ message: "Authentification requise" });
-  }
-
+/** Build an application without opening a port or a database connection. */
+export function createApp({
+  uploadsDir = path.resolve("data/uploads"),
+  jwtSecret = process.env.JWT_SECRET || "tp1-development-secret",
+} = {}) {
+  const UPLOADS = path.resolve(uploadsDir);
+  const SECRET = jwtSecret;
   try {
-    // jwt.verify vérifie la signature et la date d'expiration du token.
-    // On ne logue jamais sa valeur, car un JWT permettrait une usurpation.
-    req.auth = jwt.verify(raw.slice(7), SECRET);
-    console.log(`[auth] Token accepté pour ${req.auth.sub}`);
-    next();
+    fs.mkdirSync(UPLOADS, { recursive: true });
+    console.log(`[startup] Dossier des uploads prêt : ${UPLOADS}`);
   } catch (error) {
-    console.error("[auth] Token invalide ou expiré", error);
-    return res.status(401).json({ message: "Jeton invalide ou expiré" });
+    console.error("[startup] Impossible de créer le dossier des uploads", error);
+    throw error;
   }
-}
+  /**
+   * Crée un jeton JWT contenant uniquement l'identité nécessaire à l'API.
+   * Le mot de passe n'est jamais placé dans le token. `sub` signifie subject
+   * et contient l'identifiant MongoDB de l'utilisateur.
+   */
+  function token(user) {
+    console.log(`[auth] Création d'un token pour l'utilisateur ${user.id}`);
+    return jwt.sign({ sub: user.id, email: user.email }, SECRET, {
+      expiresIn: "2h",
+    });
+  }
 
-/*
- * Multer transforme une requête HTTP multipart/form-data en données exploitables
- * par Express et traite les fichiers envoyés par un formulaire HTML.
- * Documentation officielle : https://github.com/expressjs/multer
- *
- * diskStorage indique que Multer écrit directement le fichier sur disque.
- * Chaque callback doit appeler cb(error, value) : null signifie qu'il n'y a
- * pas d'erreur. Le nom aléatoire évite les collisions entre utilisateurs.
- */
-const storage = multer.diskStorage({
-  destination: (_request, _file, callback) => {
-    console.debug(`[multer] Destination sélectionnée : ${UPLOADS}`);
-    callback(null, UPLOADS);
-  },
-  filename: (_request, file, callback) => {
-    const filename =
-      crypto.randomUUID() + path.extname(file.originalname).toLowerCase();
-    console.log(`[multer] Nom de stockage généré pour ${file.originalname}`);
-    callback(null, filename);
-  },
-});
+  /** Middleware Express qui protège les routes privées. */
+  function auth(req, res, next) {
+    const raw = req.headers.authorization;
 
-/*
- * limits.fileSize protège le serveur contre les fichiers trop volumineux.
- * fileFilter est appelé avant l'enregistrement : accepter le fichier appelle
- * callback(null, true), le refuser transmet une vraie Error à Express.
- */
-const upload = multer({
-  storage,
-  limits: { fileSize: MAX_FILE_SIZE },
-  fileFilter: (_request, file, callback) => {
-    // Seuls les types MIME audio demandés dans le sujet sont acceptés.
-    if (allowed.has(file.mimetype)) {
-      console.log(`[multer] Type accepté : ${file.mimetype}`);
-      return callback(null, true);
+    // Le token est transmis dans l'en-tête Authorization sous la forme
+      // "Authorization: Bearer <token>". Le préfixe "Bearer " est obligatoire pour que
+      // le middleware sache qu'il s'agit d'un JWT et non d'un autre type de jeton.
+    if (!raw?.startsWith("Bearer ")) {
+      console.warn(`[auth] Authorization absente pour ${req.method} ${req.path}`);
+      return res.status(401).json({ message: "Authentification requise" });
     }
 
-    const error = new Error("Format audio non accepté");
-    console.error(`[multer] Type refusé : ${file.mimetype}`, error);
-    return callback(error);
-  },
-});
+    try {
+      // jwt.verify vérifie la signature et la date d'expiration du token.
+      // On ne logue jamais sa valeur, car un JWT permettrait une usurpation.
+      req.auth = jwt.verify(raw.slice(7), SECRET);
+      console.log(`[auth] Token accepté pour ${req.auth.sub}`);
+      next();
+    } catch (error) {
+      console.error("[auth] Token invalide ou expiré", error);
+      return res.status(401).json({ message: "Jeton invalide ou expiré" });
+    }
+  }
 
-/**
- * Construit l'application Express sans ouvrir de port.
- * Cette séparation permet au serveur réel et aux tests de créer la même
- * application. Le port est ouvert uniquement dans server.js.
- */
-export function createApp() {
+  /*
+   * Multer transforme une requête HTTP multipart/form-data en données exploitables
+   * par Express et traite les fichiers envoyés par un formulaire HTML.
+   * Documentation officielle : https://github.com/expressjs/multer
+   *
+   * diskStorage indique que Multer écrit directement le fichier sur disque.
+   * Chaque callback doit appeler cb(error, value) : null signifie qu'il n'y a
+   * pas d'erreur. Le nom aléatoire évite les collisions entre utilisateurs.
+   */
+  const storage = multer.diskStorage({
+    destination: (_request, _file, callback) => {
+      console.debug(`[multer] Destination sélectionnée : ${UPLOADS}`);
+      callback(null, UPLOADS);
+    },
+    filename: (_request, file, callback) => {
+      const filename =
+        crypto.randomUUID() + path.extname(file.originalname).toLowerCase();
+      console.log(`[multer] Nom de stockage généré pour ${file.originalname}`);
+      callback(null, filename);
+    },
+  });
+
+  /*
+   * limits.fileSize protège le serveur contre les fichiers trop volumineux.
+   * fileFilter est appelé avant l'enregistrement : accepter le fichier appelle
+   * callback(null, true), le refuser transmet une vraie Error à Express.
+   */
+  const upload = multer({
+    storage,
+    limits: { fileSize: MAX_FILE_SIZE },
+    fileFilter: (_request, file, callback) => {
+      // Seuls les types MIME audio demandés dans le sujet sont acceptés.
+      if (allowed.has(file.mimetype)) {
+        console.log(`[multer] Type accepté : ${file.mimetype}`);
+        return callback(null, true);
+      }
+
+      const error = new Error("Format audio non accepté");
+      console.error(`[multer] Type refusé : ${file.mimetype}`, error);
+      return callback(error);
+    },
+  });
+
   const app = express();
 
   // Journaliser la fin de chaque requête permet de suivre méthode, URL,
@@ -270,8 +260,11 @@ export function createApp() {
   /** Retourne une page des pistes appartenant exclusivement à l'utilisateur. */
   app.get("/api/tracks", auth, async (req, res, next) => {
     try {
-      const page = Math.max(1, Number(req.query.page) || 1);
-      const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 5));
+      const pagination = parsePagination(req.query);
+      if (!pagination) {
+        return res.status(400).json({ message: "Paramètres de pagination invalides" });
+      }
+      const { page, limit, skip } = pagination;
       const filter = { ownerId: req.auth.sub };
 
       console.log(`[tracks] Lecture page=${page}, limit=${limit}, user=${req.auth.sub}`);
@@ -285,7 +278,7 @@ export function createApp() {
       const [items, total] = await Promise.all([
         Track.find(filter)
           .sort({ createdAt: -1 })
-          .skip((page - 1) * limit)
+          .skip(skip)
           .limit(limit)
           .select("-storedName")
           .lean(),
