@@ -80,21 +80,41 @@ test.describe('Bibliothèque de pistes', () => {
     await expect(page.getByText('Aucune piste pour l’instant.')).toBeVisible();
   });
 
-  test('pagination serveur : 6 pistes → 2 pages', async ({ signedInPage: page, account, request }) => {
-    for (let i = 1; i <= 6; i++) await uploadTrack(request, account, `Piste ${i}`);
+  test('pagination serveur : 7 pistes → 2 pages (6 par page sur un écran moyen)', async ({ signedInPage: page, account, request }) => {
+    for (let i = 1; i <= 7; i++) await uploadTrack(request, account, `Piste ${i}`);
     await page.goto('/tracks');
 
-    await expect(page.getByRole('heading', { name: /Mes pistes \(6\)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Mes pistes \(7\)/ })).toBeVisible();
     await expect(page.getByText('Page 1 / 2')).toBeVisible();
-    await expect(page.locator('app-track-card')).toHaveCount(5);
+    await expect(page.locator('app-track-card')).toHaveCount(6);
     // Tri du plus récent au plus ancien.
-    await expect(page.locator('app-track-card h3').first()).toHaveText('Piste 6');
+    await expect(page.locator('app-track-card h3').first()).toHaveText('Piste 7');
 
     await page.getByRole('button', { name: 'Suivant' }).click();
     await expect(page.getByText('Page 2 / 2')).toBeVisible();
     await expect(page.locator('app-track-card')).toHaveCount(1);
     await expect(page.locator('app-track-card h3')).toHaveText('Piste 1');
     await expect(page.getByRole('button', { name: 'Suivant' })).toBeDisabled();
+  });
+
+  test('pagination adaptée à l’écran : 4 sur un téléphone, 10 sur un grand écran, sans perdre sa place', async ({ signedInPage: page, account, request }) => {
+    for (let i = 1; i <= 12; i++) await uploadTrack(request, account, `Piste ${i}`);
+    const cards = page.locator('app-track-card');
+
+    // Téléphone : 4 pistes par page, soit 3 pages.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/tracks');
+    await expect(cards).toHaveCount(4);
+    await expect(page.getByText('Page 1 / 3')).toBeVisible();
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await expect(page.getByText('Page 2 / 3')).toBeVisible();
+    await expect(cards.locator('h3').first()).toHaveText('Piste 8');
+
+    // Grand écran, sans recharger la page : 10 par page, et « Piste 8 » (la 5e) reste affichée.
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(page.getByText('Page 1 / 2')).toBeVisible();
+    await expect(cards).toHaveCount(10);
+    await expect(page.getByRole('heading', { name: 'Piste 8', exact: true })).toBeVisible();
   });
 
   test('un compte ne voit jamais les pistes d’un autre compte', async ({ page, account, request }) => {

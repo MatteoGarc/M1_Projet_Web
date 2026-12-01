@@ -9,6 +9,7 @@ import { AuthService } from '../../shared/services/auth.service';
 import { DownloadService } from '../../shared/services/download.service';
 import { NotificationService } from '../../shared/services/notification.service';
 import { PREFERENCES_KEY, PreferencesService } from '../../shared/services/preferences.service';
+import { ScreenSizeService } from '../../shared/services/screen-size.service';
 import { SettingsPageComponent } from './settings-page';
 
 /**
@@ -63,7 +64,7 @@ describe('SettingsPageComponent', () => {
     expect(choice('accent', 'Vert sapin').checked).toBe(true);
     expect(choice('text-size', 'Normale').checked).toBe(true);
     expect(choice('export-format', 'Format d’origine').checked).toBe(true);
-    expect(el().querySelector<HTMLSelectElement>('select')?.value).toBe('5');
+    expect(el().querySelector<HTMLSelectElement>('select')?.value).toBe('auto');
     expect(el().querySelector<HTMLInputElement>('.inline input[type="checkbox"]')?.checked).toBe(true);
   });
 
@@ -94,6 +95,25 @@ describe('SettingsPageComponent', () => {
     el().querySelector<HTMLInputElement>('.inline input[type="checkbox"]')?.click();
 
     expect(preferences.preferences()).toMatchObject({ tracksPerPage: 20, exportFormat: 'wav', backgroundAnimation: false });
+  });
+
+  it('pistes par page automatiques : explication, et nombre retenu pour l’écran actuel', () => {
+    const select = el().querySelector<HTMLSelectElement>('select') as HTMLSelectElement;
+    const hint = () => el().querySelector('#page-size-hint')?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(hint()).toBe(
+      'Automatique : 4 pistes sur un téléphone, 6 sur un écran moyen, 10 sur un grand écran. Ici, sur un écran moyen : 6 pistes.',
+    );
+
+    TestBed.inject(ScreenSizeService).size.set('small');
+    fixture.detectChanges();
+    expect(hint()).toContain('Ici, sur un téléphone : 4 pistes.');
+
+    select.value = '10';
+    select.dispatchEvent(new Event('change'));
+    expect(preferences.preferences().tracksPerPage).toBe(10);
+    select.value = 'auto';
+    select.dispatchEvent(new Event('change'));
+    expect(preferences.preferences().tracksPerPage).toBe('auto');
   });
 
   it('« Rétablir l’apparence par défaut » garde les réglages de la bibliothèque', () => {

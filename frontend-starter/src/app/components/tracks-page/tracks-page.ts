@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -6,12 +6,14 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { Subscription, finalize } from 'rxjs';
 import { ConfirmDialogData } from '../../shared/models/confirm-dialog-data.model';
+import { resolveTracksPerPage } from '../../shared/models/preferences.model';
 import { Track } from '../../shared/models/track.model';
 import { UPLOAD_IDLE, UploadState } from '../../shared/models/upload-state.model';
 import { FileSizePipe } from '../../shared/pipes/file-size.pipe';
 import { LibraryExportService } from '../../shared/services/library-export.service';
 import { NotificationService } from '../../shared/services/notification.service';
 import { PreferencesService } from '../../shared/services/preferences.service';
+import { ScreenSizeService } from '../../shared/services/screen-size.service';
 import { TrackService } from '../../shared/services/track.service';
 import { httpErrorMessage } from '../../shared/utils/http-error-message';
 import { uploadStateFromEvent } from '../../shared/utils/upload-state';
@@ -50,13 +52,22 @@ export class TracksPageComponent {
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly preferences = inject(PreferencesService);
+  private readonly screen = inject(ScreenSizeService);
   readonly exporter = inject(LibraryExportService);
 
   // ---------------------------------------------------------------------
   // Mission 2 — état de la bibliothèque paginée (Signals)
   // ---------------------------------------------------------------------
-  /** Pistes par page : préférence de l'utilisateur (5 par défaut, 20 au plus). */
-  readonly limit = computed(() => this.preferences.preferences().tracksPerPage);
+  /**
+   * Pistes par page. En mode automatique (par défaut), elles dépendent de
+   * l'écran : 4 sur un téléphone, 6 sur un écran moyen, 10 sur un grand
+   * écran. Sinon, c'est la valeur fixe choisie dans les Paramètres.
+   */
+  readonly limit = computed(() =>
+    resolveTracksPerPage(this.preferences.preferences().tracksPerPage, this.screen.size()),
+  );
+  /** Taille de page utilisée par la dernière requête : sert à garder sa place quand elle change. */
+  private loadedLimit: number | null = null;
   /** Pistes de la page courante UNIQUEMENT (jamais toute la collection). */
   readonly tracks = signal<Track[]>([]);
   /** Page courante (1-indexée, comme le backend). */
@@ -155,6 +166,13 @@ export class TracksPageComponent {
     });
 
     this.load();
+
+    // Taille de page modifiée en cours de route (téléphone tourné, fenêtre
+    // redimensionnée, préférence changée) : on recharge, sans perdre sa place.
+    effect(() => {
+      const limit = this.limit();
+      untracked(() => this.adaptPageSize(limit));
+    });
   }
 
   // ======================= Mission 2 : pagination =======================
@@ -166,8 +184,10 @@ export class TracksPageComponent {
     this.error.set(null);
 
     const requestedPage = this.page();
+    const limit = this.limit();
+    this.loadedLimit = limit;
     this.listRequest = this.service
-      .list(requestedPage, this.limit())
+      .list(requestedPage, limit)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (response) => {
@@ -196,6 +216,21 @@ export class TracksPageComponent {
           );
         },
       });
+  }
+
+  /**
+   * Nouvelle taille de page : la première piste affichée reste visible.
+   * Exemple : page 3 à 5 pistes par page (pistes 11 à 15) → passage à 10
+   * par page → page 2 (pistes 11 à 20).
+   */
+  private adaptPageSize(limit: number): void {
+    const previous = this.loadedLimit;
+    if (previous === null || previous === limit) return;
+    const firstIndex = (this.page() - 1) * previous;
+    const page = Math.floor(firstIndex / limit) + 1;
+    console.debug(`[TracksPage] ${previous} → ${limit} pistes par page : page ${this.page()} → ${page}`);
+    this.page.set(page);
+    this.load();
   }
 
   /** Change de page puis refait une requête HTTP (aucun découpage local). */

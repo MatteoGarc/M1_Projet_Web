@@ -48,7 +48,17 @@ Une session dure **2 heures**. Une fois ce délai écoulé, la prochaine action 
 
 ![Bibliothèque de pistes, avec une piste en cours de lecture](images/02-bibliotheque.png)
 
-La page **Backing tracks** rassemble vos pistes, de la plus récente à la plus ancienne : **5 par page** par défaut, 10 ou 20 si vous le réglez dans les [Paramètres](#8-les-paramètres). Vous ne voyez que vos propres pistes.
+La page **Backing tracks** rassemble vos pistes, de la plus récente à la plus ancienne. Vous ne voyez que vos propres pistes.
+
+Le **nombre de pistes par page s'adapte à votre écran** :
+
+| Écran | Pistes par page |
+|---|---|
+| Téléphone (moins de 720 px de large) | 4, sur une colonne |
+| Tablette, ordinateur portable | 6, sur deux colonnes |
+| Grand écran (1440 px de large et plus) | 10, sur deux colonnes |
+
+Si vous tournez votre téléphone ou redimensionnez la fenêtre, la liste s'adapte aussitôt, et la première piste affichée reste à l'écran. Vous pouvez aussi choisir un nombre fixe (5, 10 ou 20) dans les [Paramètres](#8-les-paramètres).
 
 Chaque carte affiche le titre, le nom du fichier d'origine, le format (MP3, WAV, OGG ou M4A), la taille et la date d'ajout.
 
@@ -233,7 +243,7 @@ Les réglages s'appliquent **immédiatement**, sur toutes les pages. Ils sont en
 
 ### Bibliothèque
 
-- **Pistes affichées par page** : 5, 10 ou 20.
+- **Pistes affichées par page** : **Automatique** (par défaut : 4 sur un téléphone, 6 sur un écran moyen, 10 sur un grand écran), ou un nombre fixe : 5, 10 ou 20. Sous la liste, l'application indique combien de pistes le mode automatique affiche sur votre écran actuel.
 - **Format proposé à l'export d'une piste** : format d'origine, MP3 ou WAV (voir [Exporter de la musique](#6-exporter-de-la-musique)).
 
 ### Compte

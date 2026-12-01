@@ -58,7 +58,7 @@ describe('PreferencesService', () => {
     expect(stored()).toMatchObject({ accent: 'violet', textSize: 'larger' });
 
     service.update({ tracksPerPage: 50 as never });
-    expect(service.preferences().tracksPerPage).toBe(5);
+    expect(service.preferences().tracksPerPage).toBe('auto');
   });
 
   it('mode « système » : suit le thème du système et ses changements, puis cesse de l’écouter', () => {

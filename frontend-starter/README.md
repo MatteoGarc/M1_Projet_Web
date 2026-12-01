@@ -59,7 +59,7 @@ src/
     └── shared/
         ├── audio/              Moteur audio : capture, circuit d'effets, lecture, mixage, MP3 et WAV, conversion
         ├── services/           AuthService, TrackService, LibraryExportService, PreferencesService,
-        │                       DownloadService, AudioInputService, NotificationService
+        │                       ScreenSizeService, DownloadService, AudioInputService, NotificationService
         ├── interceptors/       Ajout du JWT, gestion des 401
         ├── guards/             authGuard, unsavedChangesGuard
         ├── models/             Interfaces et états (User, Track, Page, Take, Preferences, exports…)

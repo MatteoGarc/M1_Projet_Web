@@ -9,7 +9,29 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 export type AccentColor = 'green' | 'blue' | 'violet' | 'copper';
 export type TextSize = 'normal' | 'large' | 'larger';
 export type ExportFormat = 'original' | 'mp3' | 'wav';
-export type TracksPerPage = 5 | 10 | 20;
+/** `auto` : le nombre de pistes s'adapte à la taille de l'écran (voir `AUTO_TRACKS_PER_PAGE`). */
+export type TracksPerPage = 'auto' | 5 | 10 | 20;
+
+/** Taille d'écran, déterminée par `ScreenSizeService`. */
+export type ScreenSize = 'small' | 'medium' | 'large';
+
+/**
+ * Pistes par page en mode automatique. Sur ordinateur, la bibliothèque
+ * affiche 2 colonnes : des nombres pairs remplissent chaque ligne.
+ * - `small`  (téléphone, une colonne) : 4 ;
+ * - `medium` (tablette, portable)     : 6 ;
+ * - `large`  (grand écran)            : 10.
+ */
+export const AUTO_TRACKS_PER_PAGE: { readonly [size in ScreenSize]: number } = {
+  small: 4,
+  medium: 6,
+  large: 10,
+};
+
+/** Nombre de pistes à demander au serveur, une fois le mode automatique résolu. */
+export function resolveTracksPerPage(setting: TracksPerPage, screen: ScreenSize): number {
+  return setting === 'auto' ? AUTO_TRACKS_PER_PAGE[screen] : setting;
+}
 
 export interface Preferences {
   /** Clair, sombre, ou selon le réglage du système. */
@@ -20,7 +42,7 @@ export interface Preferences {
   readonly textSize: TextSize;
   /** Fond WebGL animé de la bibliothèque. */
   readonly backgroundAnimation: boolean;
-  /** Pistes demandées au serveur par page (le backend plafonne à 20). */
+  /** Pistes demandées au serveur par page, ou `auto` (le backend plafonne à 20). */
   readonly tracksPerPage: TracksPerPage;
   /** Format proposé par défaut dans la boîte « Exporter ». */
   readonly exportFormat: ExportFormat;
@@ -31,7 +53,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   accent: 'green',
   textSize: 'normal',
   backgroundAnimation: true,
-  tracksPerPage: 5,
+  tracksPerPage: 'auto',
   exportFormat: 'original',
 };
 
@@ -41,7 +63,7 @@ export const PREFERENCE_VALUES: { readonly [K in keyof Preferences]: readonly Pr
   accent: ['green', 'blue', 'violet', 'copper'],
   textSize: ['normal', 'large', 'larger'],
   backgroundAnimation: [true, false],
-  tracksPerPage: [5, 10, 20],
+  tracksPerPage: ['auto', 5, 10, 20],
   exportFormat: ['original', 'mp3', 'wav'],
 };
 

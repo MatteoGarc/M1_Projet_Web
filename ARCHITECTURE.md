@@ -17,7 +17,7 @@ flowchart LR
         direction TB
         PAGES["Pages<br/>login · register<br/>tracks · record (lazy) · settings (lazy)"]
         GUARDS["Guards<br/>authGuard<br/>unsavedChangesGuard"]
-        SERVICES["Services<br/>AuthService · TrackService · LibraryExportService<br/>PreferencesService · DownloadService<br/>AudioInputService · NotificationService"]
+        SERVICES["Services<br/>AuthService · TrackService · LibraryExportService<br/>PreferencesService · ScreenSizeService · DownloadService<br/>AudioInputService · NotificationService"]
         AUDIO["Moteur audio<br/>TakeRecorder · MixPlayer<br/>take-graph · renderMix<br/>mp3 / wav-encoder · convertAudio"]
         INTER["Intercepteurs HTTP<br/>authInterceptor (+ Bearer)<br/>unauthorizedInterceptor (401)"]
         LS[("localStorage<br/>gpc_token · gpc_preferences")]
@@ -100,7 +100,7 @@ Composants réutilisables : `TrackCardComponent` (une piste, ses actions et sa c
 
 | Dossier | Contenu | Rôle |
 |---|---|---|
-| `services/` | `AuthService`, `TrackService`, `LibraryExportService`, `PreferencesService`, `DownloadService`, `AudioInputService`, `NotificationService` | Seuls points d'accès à `HttpClient`, au `localStorage`, aux téléchargements, au micro et aux notifications : les composants n'appellent jamais l'API directement. |
+| `services/` | `AuthService`, `TrackService`, `LibraryExportService`, `PreferencesService`, `ScreenSizeService`, `DownloadService`, `AudioInputService`, `NotificationService` | Seuls points d'accès à `HttpClient`, au `localStorage`, à la taille de l'écran, aux téléchargements, au micro et aux notifications : les composants n'appellent jamais l'API directement. |
 | `interceptors/` | `authInterceptor`, `unauthorizedInterceptor` | Ajoute `Authorization: Bearer <token>` à chaque requête. Sur une réponse 401 (hors `/api/auth/*`), déconnecte l'utilisateur et le renvoie vers `/login`. |
 | `guards/` | `authGuard`, `unsavedChangesGuard` | Bloque les pages privées sans token. Demande une confirmation avant de quitter un enregistrement non sauvegardé. |
 | `audio/` | voir ci-dessous | Moteur audio, sans dépendance à Angular hormis les Signals |
@@ -174,6 +174,18 @@ flowchart LR
 Toutes les couleurs des feuilles de style sont des **variables CSS** (`--gpc-bg`, `--gpc-surface`, `--gpc-text`, `--gpc-accent`…), définies dans `src/styles.css` et redéfinies selon ces attributs. Les teintes dérivées de l'accent sont calculées par `color-mix()` : une seule couleur suffit pour définir un accent, en thème clair comme sombre. Les composants Angular Material (dialogues, barres de progression) reçoivent les mêmes jetons, et la forme d'onde lit les siens sur le `<canvas>`.
 
 Pour éviter un « flash » de thème clair au chargement, un court script dans `src/index.html` pose ces attributs **avant** le démarrage d'Angular. Les autres préférences (pistes par page, format d'export, fond animé) sont lues par les composants concernés.
+
+### Pagination adaptée à l'écran
+
+Par défaut, la préférence « pistes par page » vaut `auto`. `ScreenSizeService` classe l'écran en trois tailles grâce à deux requêtes `matchMedia`, qui ne préviennent qu'au franchissement d'un seuil, contrairement à l'événement `resize` :
+
+| Taille | Requête | Pistes par page (`AUTO_TRACKS_PER_PAGE`) |
+|---|---|---|
+| `small` | `(max-width: 720px)`, même seuil que la mise en page sur une colonne | 4 |
+| `medium` | ni l'une ni l'autre | 6 |
+| `large` | `(min-width: 1440px)` | 10 |
+
+Sur ordinateur, la bibliothèque affiche deux colonnes : des nombres pairs remplissent chaque ligne. `TracksPageComponent` calcule la taille de page (`resolveTracksPerPage(préférence, taille d'écran)`). Un `effect()` recharge la liste quand cette taille change : téléphone tourné, fenêtre redimensionnée ou préférence modifiée. La page est alors recalculée pour que **la première piste affichée reste visible** : `page = ⌊(page − 1) × ancienne taille ÷ nouvelle taille⌋ + 1`. La pagination reste faite par le serveur (`?page=…&limit=…`), qui plafonne toujours `limit` à 20.
 
 ### Fond animé WebGL
 

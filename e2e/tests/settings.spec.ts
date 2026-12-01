@@ -47,14 +47,16 @@ test.describe('Paramètres', () => {
     });
   });
 
-  test('pistes par page : la bibliothèque en affiche 10', async ({ signedInPage: page, account, request }) => {
-    for (let i = 1; i <= 6; i++) await uploadTrack(request, account, `Piste ${i}`);
+  test('pistes par page : une valeur fixe (10) remplace le mode automatique', async ({ signedInPage: page, account, request }) => {
+    // 7 pistes : 2 pages en automatique sur cet écran (6 par page), 1 seule à 10 par page.
+    for (let i = 1; i <= 7; i++) await uploadTrack(request, account, `Piste ${i}`);
     await page.goto('/settings');
+    await expect(page.getByText('Ici, sur un écran moyen : 6 pistes.')).toBeVisible();
     await page.getByLabel('Pistes affichées par page').selectOption('10');
 
     await page.getByRole('link', { name: 'Backing tracks' }).click();
     await expect(page.getByText('Page 1 / 1')).toBeVisible();
-    await expect(page.locator('app-track-card')).toHaveCount(6);
+    await expect(page.locator('app-track-card')).toHaveCount(7);
   });
 
   test('changer son mot de passe : seul le nouveau permet ensuite de se connecter', async ({ signedInPage: page, account }) => {

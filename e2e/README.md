@@ -1,7 +1,7 @@
 # Tests de bout en bout (Playwright)
 
 Ces tests pilotent un vrai navigateur sur la vraie application : build Angular, backend Express, base MongoDB.
-Ils vérifient les parcours complets : inscription et connexion, import, lecture, suppression et pagination des pistes, export (fichier téléchargé vérifié octet par octet, conversion MP3, archives ZIP), paramètres (thème conservé après rechargement, mot de passe, email, suppression du compte), enregistreur (avec un faux micro), affichage mobile, clavier et erreurs JavaScript.
+Ils vérifient les parcours complets : inscription et connexion, import, lecture, suppression et pagination des pistes (y compris son adaptation à la taille de l'écran), export (fichier téléchargé vérifié octet par octet, conversion MP3, archives ZIP), paramètres (thème conservé après rechargement, mot de passe, email, suppression du compte), enregistreur (avec un faux micro), affichage mobile, clavier et erreurs JavaScript.
 
 ## Lancer les tests
 

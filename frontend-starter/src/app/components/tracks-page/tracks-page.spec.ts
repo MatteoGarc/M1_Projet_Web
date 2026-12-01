@@ -10,6 +10,7 @@ import { Track } from '../../shared/models/track.model';
 import { DownloadService } from '../../shared/services/download.service';
 import { NotificationService } from '../../shared/services/notification.service';
 import { PreferencesService } from '../../shared/services/preferences.service';
+import { ScreenSizeService } from '../../shared/services/screen-size.service';
 import { ExportDialogComponent } from '../export-dialog/export-dialog';
 import { TracksPageComponent } from './tracks-page';
 
@@ -66,6 +67,8 @@ describe('TracksPageComponent', () => {
     notifications.error.mockReset();
     downloads.save.mockReset();
     localStorage.clear();
+    // Taille de page fixe (5) pour ces tests ; le mode automatique est testé à part, plus bas.
+    localStorage.setItem('gpc_preferences', JSON.stringify({ tracksPerPage: 5 }));
 
     TestBed.configureTestingModule({
       imports: [TracksPageComponent],
@@ -430,13 +433,61 @@ describe('TracksPageComponent', () => {
   // -------------------------------------------------------------------
   // Préférences et export
   // -------------------------------------------------------------------
-  it('demande au serveur le nombre de pistes par page choisi dans les Paramètres', async () => {
+  /** Prochaine requête de liste : renvoie ses paramètres `page` et `limit`. */
+  const nextList = (): { page: string | null; limit: string | null; req: TestRequest } => {
+    const req = http.expectOne((r) => r.url === '/api/tracks' && r.method === 'GET');
+    return { page: req.request.params.get('page'), limit: req.request.params.get('limit'), req };
+  };
+
+  it('changer le nombre de pistes par page dans les Paramètres recharge la liste', async () => {
     await displayTracks();
     TestBed.inject(PreferencesService).update({ tracksPerPage: 20 });
-    component.load();
-    const req = http.expectOne((r) => r.url === '/api/tracks');
-    expect(req.request.params.get('limit')).toBe('20');
+    fixture.detectChanges();
+    const { limit, page: requested, req } = nextList();
+    expect([requested, limit]).toEqual(['1', '20']);
     req.flush({ ...page(tracks), limit: 20 });
+  });
+
+  it('mode automatique : 4 pistes sur un téléphone, 6 sur un écran moyen, 10 sur un grand écran', async () => {
+    const screen = TestBed.inject(ScreenSizeService);
+    await displayTracks();
+    TestBed.inject(PreferencesService).update({ tracksPerPage: 'auto' });
+    fixture.detectChanges();
+    const medium = nextList();
+    expect(medium.limit).toBe('6'); // jsdom n'a pas matchMedia : écran « moyen »
+    medium.req.flush(page(tracks));
+
+    for (const [size, expected] of [['small', '4'], ['large', '10'], ['medium', '6']] as const) {
+      screen.size.set(size);
+      fixture.detectChanges();
+      const { limit, req } = nextList();
+      expect(limit).toBe(expected);
+      req.flush(page(tracks));
+    }
+  });
+
+  it('changement d’écran : la première piste affichée reste visible (page recalculée)', async () => {
+    const screen = TestBed.inject(ScreenSizeService);
+    // Page 3 à 5 pistes par page : pistes 11 à 15.
+    expectList().flush(page(tracks, 15));
+    component.go(3);
+    nextList().req.flush({ ...page(tracks, 15), page: 3 });
+    expect(component.page()).toBe(3);
+
+    // Passage en automatique sur un grand écran (10 par page) : pistes 11 à 20 → page 2.
+    screen.size.set('large');
+    TestBed.inject(PreferencesService).update({ tracksPerPage: 'auto' });
+    fixture.detectChanges();
+    const { page: requested, limit, req } = nextList();
+    expect([requested, limit]).toEqual(['2', '10']);
+    req.flush({ ...page(tracks, 15), page: 2, limit: 10, pages: 2 });
+
+    // Retour sur un téléphone (4 par page) : la piste 11 est sur la page 3.
+    screen.size.set('small');
+    fixture.detectChanges();
+    const phone = nextList();
+    expect([phone.page, phone.limit]).toEqual(['3', '4']);
+    phone.req.flush({ ...page(tracks, 15), page: 3, limit: 4, pages: 4 });
   });
 
   it('« Exporter » ouvre la boîte d’export avec la piste et le format préféré, puis confirme le résultat', async () => {

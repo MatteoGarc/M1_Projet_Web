@@ -51,7 +51,7 @@ Le travail suit un flux Git simple : `main` (version rendue), `develop` (intégr
   - protection contre la perte d'un enregistrement non sauvegardé (garde de navigation).
 - **Paramètres** :
   - apparence : thème clair, sombre ou selon le système, quatre couleurs d'accent, trois tailles de texte, fond animé ;
-  - bibliothèque : pistes par page, format d'export par défaut ;
+  - bibliothèque : pistes par page (automatique selon l'écran : 4 sur un téléphone, 6 sur un écran moyen, 10 sur un grand écran ; ou un nombre fixe), format d'export par défaut ;
   - compte : nom, email et mot de passe, avec confirmation par le mot de passe actuel ;
   - export de toutes ses données, et suppression définitive du compte.
 - **Interface** : Angular Material, notifications accessibles, fond animé WebGL désactivé si l'utilisateur préfère réduire les animations.

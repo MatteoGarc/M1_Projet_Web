@@ -66,12 +66,18 @@
 
     <label class="select">
       Pistes affichées par page
-      <select (change)="setTracksPerPage($event)">
+      <select (change)="setTracksPerPage($event)" aria-describedby="page-size-hint">
+        <option value="auto" [selected]="preferences().tracksPerPage === 'auto'">Automatique, selon l’écran</option>
         @for (size of pageSizes; track size) {
           <option [value]="size" [selected]="preferences().tracksPerPage === size">{{ size }}</option>
         }
       </select>
     </label>
+    <p class="hint" id="page-size-hint">
+      Automatique : {{ autoPageSizes.small }} pistes sur un téléphone, {{ autoPageSizes.medium }} sur un écran moyen,
+      {{ autoPageSizes.large }} sur un grand écran. Ici, sur {{ currentAuto().screen }} :
+      <b>{{ currentAuto().count }} pistes</b>.
+    </p>
 
     <fieldset class="choices">
       <legend>Format proposé à l’export d’une piste</legend>
