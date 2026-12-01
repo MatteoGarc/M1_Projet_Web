@@ -33,3 +33,25 @@
     @if (!audio.playing && !loading()) { <span class="waiting">Lancez un morceau pour animer la visualisation.</span> }
   }
 </div>
+
+<details class="catalogue">
+  <summary>Catalogue des visuels</summary>
+  <div class="catalogue-filters">
+    <label>Ambiance <select #moodPicker [value]="mood()" (change)="mood.set(moodPicker.value)">
+      <option value="all">Toutes</option><option value="calme">Calme</option><option value="energique">Énergique</option>
+    </select></label>
+    <label><input #favoriteFilter type="checkbox" [checked]="favoritesOnly()" (change)="favoritesOnly.set(favoriteFilter.checked)" /> Favoris uniquement</label>
+  </div>
+  <p>Captures du rendu avec un signal audio de référence. L’animation varie selon votre musique.</p>
+  <div class="catalogue-grid">
+    @for (entry of catalogue(); track entry.id) {
+      <article class="visual-card">
+        <img [src]="entry.preview" alt="" width="320" height="180" loading="lazy" />
+        <h3>{{ entry.name }}</h3>
+        <small>{{ entry.mode === 'isf' ? 'ISF' : 'Butterchurn' }} · {{ entry.mood === 'calme' ? 'Calme' : 'Énergique' }}</small>
+        <button type="button" [attr.aria-pressed]="mode() === entry.mode && selection() === entry.index" (click)="chooseVisual(entry)">Afficher {{ entry.name }}</button>
+        <button type="button" [attr.aria-label]="'Favori : ' + entry.name" [attr.aria-pressed]="favorites().includes(entry.id)" (click)="toggleFavorite(entry.id)">{{ favorites().includes(entry.id) ? '★ Favori' : '☆ Ajouter aux favoris' }}</button>
+      </article>
+    } @empty { <p>Aucun visuel pour ces filtres.</p> }
+  </div>
+</details>

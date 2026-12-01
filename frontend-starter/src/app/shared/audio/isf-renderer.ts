@@ -23,11 +23,14 @@ export class IsfRenderer implements VisualRenderer {
     this.wavePixels = new ImageData(2048, 1); this.spectrumPixels = new ImageData(1024, 1);
     this.renderer = new Renderer(gl);
     try {
-      // Catalogue is single-pass; adapt declared audio inputs to this host's image transport.
-      const source = isfHostSource(ISF_CATALOG[index].source);
-      this.renderer.loadSource(source);
-      if (!this.renderer.valid) throw new Error(String(this.renderer.error));
+      this.preset(index);
     } catch (error: unknown) { this.destroy(); throw error; }
+  }
+  preset(index: number): void {
+    const entry = ISF_CATALOG[index];
+    if (!entry) throw new Error('Shader indisponible');
+    this.renderer.loadSource(isfHostSource(entry.source));
+    if (!this.renderer.valid) throw new Error(String(this.renderer.error));
   }
   resize(_width: number, _height: number): void { /* Renderer reads the canvas dimensions. */ }
   render(time: number, delta: number, features: AudioFeatures, intensity: number): void {

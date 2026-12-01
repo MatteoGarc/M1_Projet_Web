@@ -3,7 +3,7 @@ import { VisualRenderer } from './visual-renderer';
 import { AudioFeatures } from './audio-features';
 import { AudioAnalysisService } from '../services/audio-analysis.service';
 
-export const BUTTER_PRESETS = ['Geiss + Flexi + Martin — disconnected', 'Geiss + Rovastar — Notions Of Tonality 2'];
+export { BUTTER_NAMES as BUTTER_PRESETS } from './butter-catalog';
 export class ButterchurnRenderer implements VisualRenderer {
   private readonly visualizer: ReturnType<typeof butterchurn.createVisualizer>;
   private readonly source: AudioNode;

@@ -50,4 +50,16 @@ describe('visual coordinator', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     expect(cancelAnimationFrame).toHaveBeenCalledWith(42); expect(component.available()).toBe(true);
   });
+  it('filters the catalogue, persists favorites and selects the requested renderer index', async () => {
+    localStorage.removeItem('gpc-visual-favorites');
+    const {component,fixture}=await setup();
+    expect(component.catalogue()).toHaveLength(25);
+    component.toggleFavorite('isf-7'); component.favoritesOnly.set(true);
+    expect(component.catalogue().map(entry=>entry.id)).toEqual(['isf-7']);
+    expect(JSON.parse(localStorage.getItem('gpc-visual-favorites')!)).toEqual(['isf-7']);
+    component.mood.set('calme'); expect(component.catalogue()).toHaveLength(0);
+    component.favoritesOnly.set(false); expect(component.catalogue().every(entry=>entry.mood==='calme')).toBe(true);
+    fixture.destroy(); localStorage.removeItem('gpc-visual-favorites');
+  });
+
 });

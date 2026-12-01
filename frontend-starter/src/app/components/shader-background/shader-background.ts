@@ -1,3 +1,4 @@
+import { VISUAL_CATALOG, VisualEntry, readFavorites } from '../../shared/audio/visual-catalog';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, NgZone, signal, viewChild } from '@angular/core';
 import { AudioAnalysisService } from '../../shared/services/audio-analysis.service';
 import { VisualMode } from '../../shared/audio/visual-renderer';
@@ -26,8 +27,21 @@ export class ShaderBackgroundComponent {
   readonly automatic = signal(false);
   readonly immersive = signal(false);
   readonly detail = signal(0.5);
-  readonly names = computed(() => this.mode() === 'butterchurn'
-    ? ['Geiss + Flexi + Martin — disconnected', 'Geiss + Rovastar — Notions Of Tonality 2'] : ['Onde', 'Anneaux', 'Géométrie']);
+  readonly names = computed(() => VISUAL_CATALOG.filter(entry => entry.mode === this.mode()).map(entry => entry.name));
+  readonly mood = signal('all');
+  readonly favoritesOnly = signal(false);
+  readonly favorites = signal<string[]>(readFavorites(localStorage));
+  readonly catalogue = computed(() => VISUAL_CATALOG.filter(entry =>
+    (this.mood() === 'all' || entry.mood === this.mood()) && (!this.favoritesOnly() || this.favorites().includes(entry.id))));
+  toggleFavorite(id: string): void {
+    this.favorites.update(values => values.includes(id) ? values.filter(value => value !== id) : [...values, id]);
+    try { localStorage.setItem('gpc-visual-favorites', JSON.stringify(this.favorites())); } catch { /* Storage may be disabled. */ }
+  }
+  async chooseVisual(entry: VisualEntry): Promise<void> {
+    if (this.mode() === entry.mode && this.available()) { await this.selectPreset(entry.index); return; }
+    this.mode.set(entry.mode); this.selection.set(entry.index); this.time = 0; this.cycle = 0;
+    await this.initialize();
+  }
   readonly animated = computed(() => this.enabled() && !this.reducedMotion() && this.available() && this.mode() !== 'off');
   readonly slot = new RendererSlot();
   private canvas?: HTMLCanvasElement;
@@ -110,8 +124,11 @@ export class ShaderBackgroundComponent {
     } finally { if (canvas === this.canvas) this.loading.set(false); }
   }
   async selectPreset(index: number): Promise<void> {
-    this.selection.set(index); this.cycle = 0;
-    if (this.mode() === 'isf') await this.initialize();
+    this.selection.set(index); this.cycle = 0; this.message.set('');
+    if (this.mode() === 'isf') {
+      try { (this.slot.current as import('../../shared/audio/isf-renderer').IsfRenderer | undefined)?.preset(index); }
+      catch (error: unknown) { this.message.set('Shader indisponible'); console.warn('[Visuals]', error); }
+    }
     else if (this.mode() === 'butterchurn') {
       const renderer = this.slot.current as import('../../shared/audio/butterchurn-renderer').ButterchurnRenderer | undefined;
       try { await renderer?.preset(index); }
