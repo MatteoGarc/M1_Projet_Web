@@ -93,7 +93,7 @@ export class ShaderBackgroundComponent {
   }
   toggle(): void {
     this.preferences.update({ backgroundAnimation: !this.enabled() });
-    this.zone.runOutsideAngular(this.syncAnimation);
+    this.zone.runOutsideAngular(this.sync);
   }
   async selectMode(mode: VisualMode): Promise<void> {
     this.mode.set(mode); this.selection.set(0); this.time = 0; this.cycle = 0;
@@ -146,7 +146,7 @@ export class ShaderBackgroundComponent {
       catch (error: unknown) { this.message.set('Preset indisponible'); console.warn('[Visuals]', error); }
     }
   }
-  toggle(): void { this.enabled.update((value) => !value); this.zone.runOutsideAngular(this.sync); }
+
   setIntensity(value: string): void { this.intensity.set(Math.min(1, Math.max(0, Number(value) || 0))); }
   setSensitivity(value: string): void {
     const gain = Number(value);

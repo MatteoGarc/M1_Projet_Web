@@ -17,7 +17,8 @@ describe('ShaderBackgroundComponent lifecycle', () => {
   // Angular also schedules a frame for its own change detection. Count only the renderer.
   const renderFrames = () => vi.mocked(requestAnimationFrame).mock.calls.filter(([callback]) => callback.name === 'render').length;
 
-  function setup(reduced = false, webgl = true) {
+  async function setup(reduced = false) {
+    mock.destroy.mockClear(); mock.resize.mockClear();
     
     const motion = { matches: reduced, addEventListener: vi.fn(), removeEventListener: vi.fn() };
     vi.stubGlobal('matchMedia', () => motion);
