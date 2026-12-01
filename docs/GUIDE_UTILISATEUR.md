@@ -69,7 +69,7 @@ Chaque carte affiche le titre, le nom du fichier d'origine, le format (MP3, WAV,
 | **Sélectionner des pistes** · **Tout exporter (ZIP)** | Exportent plusieurs pistes, ou toute la bibliothèque, dans une archive ZIP. |
 | **Précédent / Suivant** | Change de page. L'indicateur « Page 1 / 2 » donne votre position. |
 | **Actualiser** | Recharge la liste depuis le serveur, par exemple après un ajout fait depuis un autre onglet. |
-| **Animations du fond** | Active ou coupe le fond animé. Le choix est mémorisé (il se règle aussi dans les Paramètres). Le bouton est désactivé si votre système demande de réduire les animations. |
+| **Suspendre les visuels / Reprendre les visuels** | Suspend ou reprend l’animation sans interrompre la musique. Le choix est mémorisé (également dans les Paramètres). La réduction des mouvements système reste prioritaire. |
 
 ---
 

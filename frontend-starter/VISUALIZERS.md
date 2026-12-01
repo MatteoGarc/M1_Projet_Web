@@ -1,5 +1,15 @@
 # Visualisations audio de la bibliothèque
 
+## État actuel — 1er décembre 2026
+
+Le catalogue actuel contient **17 presets Butterchurn et 8 shaders ISF**, soit 25 captures JPEG, avec filtres d’ambiance et favoris locaux. Les deux presets et trois shaders décrits initialement ci-dessous constituent le catalogue de départ ; les extensions et le remplacement des aperçus SVG sont détaillés dans les sections historiques.
+
+La boucle commune d’analyse et de rendu est désormais plafonnée à **environ 60 images/s**, avec un ratio maximal de 1,5 et deux millions de pixels. Les réactions adaptatives sont décrites dans [la spécification actualisée](../specification_ameliorations_shaders_audio.md).
+
+Après correction du merge : **318 tests réussis dans 50 fichiers**, build réussi avec avertissements CommonJS. Les autres effectifs de tests ci-dessous correspondent aux validations historiques. Aucun nouveau contrôle navigateur effectué pour cette correction ; calibration musicale et performances sur téléphone réel restent à mesurer.
+
+## Intégration initiale et historique des évolutions
+
 La bibliothèque propose un fond réactif WebGL, Butterchurn et trois shaders ISF locaux. Les contrôles permettent de suspendre les visuels, régler leur intensité et ouvrir les modes de panneau en vue immersive. La réduction des mouvements système reste prioritaire. Les visuels n’utilisent ni microphone ni service externe.
 
 `AudioAnalysisService`, fourni par la page, possède son propre contexte Web Audio et réutilise la source du lecteur DOM stable. Un analyseur calcule RMS, basses, médiums et aigus, avec attaque et décroissance dépendantes du temps. Le chemin audible reste unique. Le contexte de l’enregistreur est indépendant.

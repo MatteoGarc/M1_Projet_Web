@@ -189,7 +189,7 @@ Sur ordinateur, la bibliothèque affiche deux colonnes : des nombres pairs rempl
 
 ### Fond animé WebGL
 
-`ShaderBackgroundComponent` dessine un fragment shader GLSL sur un `<canvas>`, **hors de la zone Angular** (`runOutsideAngular`) pour ne pas déclencher de détection de changements à chaque image. Le rendu est limité à 30 images par seconde et à 2 millions de pixels. L'animation est mise en pause quand l'onglet est masqué, et elle est désactivée si l'utilisateur a demandé à réduire les animations (`prefers-reduced-motion`) ou si le contexte WebGL est perdu. Le choix « animé ou non » est une préférence enregistrée (`PreferencesService`), modifiable depuis la bibliothèque ou les Paramètres.
+`ShaderBackgroundComponent` dessine un fragment shader GLSL sur un `<canvas>`, **hors de la zone Angular** (`runOutsideAngular`) pour ne pas déclencher de détection de changements à chaque image. Le rendu est limité à 60 images par seconde et à 2 millions de pixels. L'animation est mise en pause quand l'onglet est masqué, et elle est désactivée si l'utilisateur a demandé à réduire les animations (`prefers-reduced-motion`) ou si le contexte WebGL est perdu. Le choix « animé ou non » est une préférence enregistrée (`PreferencesService`), modifiable depuis la bibliothèque ou les Paramètres.
 
 ---
 
