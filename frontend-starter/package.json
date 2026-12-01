@@ -19,9 +19,13 @@
         "@breezystack/lamejs": "^1.2.7",
         "butterchurn": "^2.6.7",
         "butterchurn-presets": "^2.4.7",
-        "interactive-shader-format": "^2.8.1",
+        "interactive-shader-format": "2.8.1",
+        "mathjs": "^15.3.0",
         "rxjs": "~7.8.0",
         "tslib": "^2.3.0"
+    },
+    "overrides": {
+        "mathjs-expression-parser": "file:vendor/mathjs-expression-parser"
     },
     "devDependencies": {
         "@angular/build": "^22.1.0",
