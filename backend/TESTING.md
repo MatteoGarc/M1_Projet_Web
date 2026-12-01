@@ -56,14 +56,14 @@ Les petits contenus d’import sont des fixtures binaires déterministes ; le ba
 
 ## Contrat et limites connues
 
-Les routes, méthodes et enveloppes restent celles de `../API_CONTRACT.md`. Les propriétés publiques détaillées viennent des modèles actuels. Le contrat présente `/health` comme une route sans corps mais sa phrase introductive semble demander un JWT ; le backend et les tests conservent cette route publique.
+Les routes, méthodes et enveloppes restent celles de `../API_CONTRACT.md`. Les propriétés publiques détaillées viennent des modèles actuels. `/health` est une route publique, comme l’indique le contrat.
 
 Les tests d’erreur vérifient le fallback Express en mode production : les erreurs inattendues peuvent être HTML, sans imposer un format JSON générique absent du backend. En développement, Express peut exposer des traces ; ces tests ne garantissent pas leur confidentialité en mode développement.
 
-Comportements complémentaires vérifiés : modification sans `name` = aucune modification et réponse 200 ; fichier audio absent = 404 ; échec disque après suppression des métadonnées = 500 avec état partiel ; `Range` valide = 206 et plage non satisfaisable = 416. Ces règles ne sont pas toutes détaillées dans le contrat.
+Comportements complémentaires vérifiés : modification sans `name` = aucune modification et réponse 200 ; fichier audio absent = 404 ; échec disque après suppression des métadonnées = 500 avec état partiel ; `Range` valide = 206 et plage non satisfaisable = 416. Ces règles sont documentées dans le contrat.
 
-La pagination est valid?e selon `../API_CONTRACT.md` : param?tres absents = valeurs par d?faut ; entiers n?gatifs et z?ro normalis?s ; limite plafonn?e ? 20. Les d?cimaux, valeurs non finies, textes, cha?nes vides, param?tres r?p?t?s ou structur?s et nombres hors de l?intervalle des entiers s?rs sont rejet?s avec `400`. Le d?calage MongoDB est lui aussi contr?l? avant toute requ?te. Les anciens r?sultats d?cimaux et `page: null` sont ainsi corrig?s.
+La pagination est validée selon `../API_CONTRACT.md` : paramètres absents = valeurs par défaut ; entiers négatifs et zéro normalisés ; limite plafonnée à 20. Les décimaux, valeurs non finies, textes, chaînes vides, paramètres répétés ou structurés et nombres hors de l’intervalle des entiers sûrs sont rejetés avec `400`. Le décalage MongoDB est lui aussi contrôlé avant toute requête. Les anciens résultats décimaux et `page: null` sont ainsi corrigés.
 
-`test/unit/pagination.test.js` v?rifie la normalisation et les bornes num?riques. `test/integration/pagination-validation.test.js` v?rifie les refus HTTP, l?absence d?acc?s MongoDB sur entr?e invalide et la priorit? de l?authentification. Les tests avec MongoDB conservent la pagination r?elle, le tri, les pages vides et l?isolation des propri?taires.
+`test/unit/pagination.test.js` vérifie la normalisation et les bornes numériques. `test/integration/pagination-validation.test.js` vérifie les refus HTTP, l’absence d’accès MongoDB sur entrée invalide et la priorité de l’authentification. Les tests avec MongoDB conservent la pagination réelle, le tri, les pages vides et l’isolation des propriétaires.
 
 La couverture sert à repérer les chemins oubliés, sans seuil artificiel de 100 %. Elle ne remplace pas la matrice des scénarios. Les changements apportés pour isoler les tests ne corrigent pas les règles métier ambiguës.

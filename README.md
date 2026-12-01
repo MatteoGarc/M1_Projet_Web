@@ -1,18 +1,120 @@
-# M1_Projet_Web
+# Guitar Practice Cloud
 
-Guitar Practice Cloud : bibliothèque de backing tracks et enregistreur multipiste dans le navigateur.
+**Bibliothèque de backing tracks et enregistreur multipiste, directement dans le navigateur.**
 
-- `backend/` : API Express + MongoDB
-- `frontend-starter/` : application Angular
-- `e2e/` : tests de bout en bout (Playwright)
+Guitar Practice Cloud permet à un musicien de stocker ses pistes d'accompagnement (MP3, WAV, OGG, M4A), de les écouter depuis n'importe quel poste, et d'enregistrer ses propres morceaux en superposant plusieurs prises (mélodie, puis rythmique, puis voix…). Le mixage final est encodé en MP3 dans le navigateur, puis sauvegardé dans sa bibliothèque.
+
+![Bibliothèque de pistes](docs/images/02-bibliotheque.png)
+
+| Enregistreur : édition des prises | Enregistreur : entrée audio et enregistrement |
+|---|---|
+| ![Éditeur de prises](docs/images/06-prises.png) | ![Enregistrement en cours](docs/images/05-enregistrement.png) |
+
+---
+
+## Contexte
+
+Projet réalisé dans le cadre du **Master 1 – module de développement Web** (Université Côte d'Azur).
+Le sujet, découpé en TP et en « missions », demande de construire une application web complète :
+
+- une **API REST** Node.js / Express avec authentification JWT et persistance MongoDB ;
+- un **frontend Angular** consommant cette API (pagination serveur, upload avec progression, lecture audio authentifiée, gestion des erreurs et de la session) ;
+- une **fonctionnalité originale** au choix : nous avons choisi l'**enregistreur multipiste** avec effets et export MP3 côté client ;
+- une **stratégie de tests** à plusieurs niveaux (unitaires, intégration, bout en bout).
+
+Le contrat HTTP entre le frontend et le backend est décrit dans [`API_CONTRACT.md`](API_CONTRACT.md).
+
+## Équipe
+
+| Membre | Compte GitHub | Contributions principales |
+|---|---|---|
+| **Pierre Mayer** | [`mp301935`](https://github.com/mp301935) | Code de base, enregistreur MP3 multipiste, correctifs de vulnérabilités, tests E2E Playwright |
+| **Mattéo Garcin** | [`MatteoGarc`](https://github.com/MatteoGarc) | Initialisation du dépôt, fond animé WebGL (shader), tests du backend |
+
+Le travail suit un flux Git simple : `main` (version rendue), `develop` (intégration), et une branche `feature/*` ou `fix/*` par fonctionnalité, fusionnée par pull request.
+
+## Fonctionnalités
+
+- **Comptes utilisateurs** : inscription, connexion, profil modifiable. Mots de passe hachés (bcrypt), session par JWT (2 h).
+- **Bibliothèque de pistes** : liste paginée côté serveur, import de fichiers avec barre de progression, lecture, suppression avec confirmation. Chaque utilisateur ne voit que ses propres pistes.
+- **Enregistreur multipiste** (`/record`) :
+  - choix de l'entrée audio (micro, carte son, interface guitare USB) et vumètre ;
+  - enregistrement avec pause et reprise, en écoutant les prises précédentes ;
+  - édition de chaque prise : coupe, boucle, décalage, volume, filtre, distorsion, écho, réverbération ;
+  - écoute du mixage en direct, puis rendu hors ligne, encodage MP3 (192 kbit/s) et envoi vers la bibliothèque ;
+  - protection contre la perte d'un enregistrement non sauvegardé (garde de navigation).
+- **Interface** : Angular Material, notifications accessibles, fond animé WebGL désactivé si l'utilisateur préfère réduire les animations.
+
+## Structure du dépôt
+
+```
+M1_Projet_Web/
+├── backend/            API Express + MongoDB (Mongoose), stockage des fichiers sur disque
+├── frontend-starter/   Application Angular 22 (pages, services, moteur audio)
+├── e2e/                Tests de bout en bout Playwright et leur lanceur isolé
+├── docs/               Guide utilisateur, déploiement, dépannage, limites, captures d'écran
+├── API_CONTRACT.md     Contrat HTTP de l'API
+├── ARCHITECTURE.md     Schéma et description de l'architecture
+├── CONTRIBUTING.md     Méthode de travail de l'équipe (Git, PR, conventions)
+└── README.md
+```
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [`docs/GUIDE_UTILISATEUR.md`](docs/GUIDE_UTILISATEUR.md) | Utilisation de l'application, captures d'écran à l'appui |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Schémas d'architecture, rôle de chaque bloc, technologies, choix techniques |
+| [`API_CONTRACT.md`](API_CONTRACT.md) | Toutes les routes de l'API : paramètres, corps, réponses, erreurs |
+| [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md) | Variables d'environnement, MongoDB local ou Atlas, mise en production |
+| [`docs/DEPANNAGE.md`](docs/DEPANNAGE.md) | Problèmes courants et solutions |
+| [`docs/LIMITES.md`](docs/LIMITES.md) | Limites connues et pistes d'amélioration |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branches, commits, pull requests, conventions de code |
+| [`frontend-starter/README.md`](frontend-starter/README.md) | Commandes et organisation du frontend |
+| [`backend/TESTING.md`](backend/TESTING.md) · [`e2e/README.md`](e2e/README.md) | Détail des tests du backend et des tests de bout en bout |
+
+## Démarrage rapide
+
+**Prérequis** : Node.js ≥ 22.12 et une base MongoDB, locale ou sur MongoDB Atlas (voir [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md#mongodb)).
+
+### 1. Backend
+
+```bash
+cd backend
+npm ci
+cp .env.example .env      # PowerShell : Copy-Item .env.example .env
+                          # puis renseigner MONGODB_URI et JWT_SECRET dans .env
+npm start                 # API sur http://localhost:3000
+```
+
+Au premier démarrage, un compte de démonstration est créé : `demo@example.com` / `Demo1234!`.
+
+### 2. Frontend
+
+```bash
+cd frontend-starter
+npm ci
+npm start                 # http://localhost:4200, /api est relayé vers le port 3000
+```
+
+En cas de problème au démarrage, consultez [`docs/DEPANNAGE.md`](docs/DEPANNAGE.md).
 
 ## Tests
 
 | Type | Commande | Ce qui est testé |
 |---|---|---|
-| Unitaires et composants (API simulée) | `cd frontend-starter && npm test` | Services, guards, intercepteurs, validateurs, audio (Web Audio simulé), chaque page avec un faux backend (`HttpTestingController`) |
+| Frontend : unitaires et composants | `cd frontend-starter && npm test` | Services, guards, intercepteurs, validateurs, moteur audio (Web Audio simulé), chaque page avec un faux backend (`HttpTestingController`) |
+| Backend : unitaires et intégration | `cd backend && npm test` | Modèles, pagination, routes et contrat de l'API sur un MongoDB éphémère |
 | Bout en bout | `node e2e/run-e2e.mjs` | Parcours complets dans Chromium, Firefox et WebKit, avec le vrai backend et MongoDB |
-| Backend | `cd backend && npm test` | Routes et contrat de l'API |
 
 Les tests de bout en bout installent tout ce dont ils ont besoin (navigateurs, MongoDB, bibliothèques) dans un dossier temporaire, le suppriment à la fin, puis vérifient que le PC est revenu exactement à son état initial.
-Détails, options et limites : [`e2e/README.md`](e2e/README.md).
+Détails : [`e2e/README.md`](e2e/README.md) et [`backend/TESTING.md`](backend/TESTING.md).
+
+## Technologies
+
+| Couche | Technologies |
+|---|---|
+| Frontend | Angular 22 (composants standalone, Signals), Angular Material, RxJS, Web Audio API, MediaRecorder, WebGL, lamejs |
+| Backend | Node.js 22+, Express 5, Mongoose 9, Multer, JSON Web Token, bcryptjs |
+| Données | MongoDB (utilisateurs et métadonnées), système de fichiers (contenu audio) |
+| Tests | Vitest + jsdom, `node:test` + mongodb-memory-server, Playwright |
