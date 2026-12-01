@@ -13,6 +13,10 @@ precision highp float;
 precision mediump float;
 #endif
 uniform float iTime;
+uniform vec4 audioBands;
+uniform float intensity;
+uniform float attack;
+uniform vec2 impactWave;
 uniform vec3 iResolution;
 vec3 bgColor = vec3(0.01, 0.16, 0.42);
 vec3 rectColor = vec3(0.01, 0.26, 0.57);
@@ -76,7 +80,7 @@ vec3 bg(vec2 uv )
     //bazooca line
     //rz *= sin(uv.x*.5+velocity*.8);
 
-    vec3 col = bgColor/(.1-rz);
+    vec3 col = bgColor/(-max(0.001, abs(.1-rz)));
     return sqrt(abs(col));
 }
 
@@ -109,15 +113,19 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
         vec3 pos = vec3(0., 0., 0.);
         pos.x = fract(velX*rnd+index)*4.-2.0;
         pos.y = sin(index*rnd*1000.+velY) * yDistribution;
-        pos.z = maxSize*rnd+minSize;
+        pos.z = (maxSize*rnd+minSize) * (1.0 + audioBands.x * intensity * 0.6);
+        float wave = exp(-pow((length(pos.xy) - impactWave.x * 4.0) / 0.18, 2.0))
+            * (1.0 - impactWave.x) * impactWave.y * intensity;
+        pos.z *= 1.0 + attack * 0.12 * (0.5 + rnd) + wave * 0.15;
+        pos.xy += intensity * audioBands.x * 0.015 * vec2(sin(i), cos(i));
         vec2 uvRot = uv - pos.xy + pos.z/2.;
-        uvRot = rotate2d( i+iTime/2. ) * uvRot;
+        uvRot = rotate2d( i+iTime/2. + intensity * audioBands.y * 0.12 ) * uvRot;
         uvRot += pos.xy+pos.z/2.;
-        float rect = rectangle(uvRot, pos.xy, pos.z, pos.z, (maxSize+minSize-pos.z)/2.);
+        float rect = rectangle(uvRot, pos.xy, pos.z, pos.z, max(0.002, (maxSize+minSize-pos.z)/2.));
         color += rectColor * rect * pos.z/maxSize;
     }
 
-    fragColor = vec4(color, 1.0);
+    fragColor = vec4(color * (1.0 + intensity * (audioBands.z * 0.2 + audioBands.w * 0.15)), 1.0);
 }
 
 void main() { mainImage(gl_FragColor, gl_FragCoord.xy); }

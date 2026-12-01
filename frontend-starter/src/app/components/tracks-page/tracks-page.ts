@@ -16,6 +16,7 @@ import { uploadStateFromEvent } from '../../shared/utils/upload-state';
 import { AUDIO_ACCEPT, validateAudioFile } from '../../shared/validators/audio-file.validator';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
 import { TrackCardComponent } from '../track-card/track-card';
+import { AudioAnalysisService } from '../../shared/services/audio-analysis.service';
 import { ShaderBackgroundComponent } from '../shader-background/shader-background';
 
 /**
@@ -27,11 +28,19 @@ import { ShaderBackgroundComponent } from '../shader-background/shader-backgroun
  * par `TrackService`.
  */
 @Component({
+  providers: [AudioAnalysisService],
   imports: [ReactiveFormsModule, RouterLink, MatProgressBar, FileSizePipe, TrackCardComponent, ShaderBackgroundComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
 export class TracksPageComponent {
+  readonly analysis = inject(AudioAnalysisService);
+  private readonly media = viewChild<ElementRef<HTMLAudioElement>>('libraryAudio');
+  activateAnalysis(): void {
+    const media = this.media()?.nativeElement;
+    if (media) void this.analysis.attach(media);
+  }
+
   private readonly service = inject(TrackService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
@@ -119,6 +128,7 @@ export class TracksPageComponent {
     // on annule les requêtes en cours et on révoque l'ObjectURL FINALE,
     // sinon le Blob resterait en mémoire jusqu'à la fermeture de l'onglet.
     inject(DestroyRef).onDestroy(() => {
+      this.analysis.destroy();
       this.listRequest?.unsubscribe();
       this.audioRequest?.unsubscribe();
       // Annuler l'abonnement à un upload en cours interrompt la requête
@@ -385,6 +395,8 @@ export class TracksPageComponent {
   // ====================== Mission 3 : lecture audio ======================
 
   play(track: Track): void {
+    this.activateAnalysis();
+    this.analysis.reset();
     this.audioRequest?.unsubscribe();
     this.loadingTrackId.set(track.id);
     this.audioError.set(null);
@@ -431,9 +443,16 @@ export class TracksPageComponent {
   private revokeAudioUrl(): void {
     const previousUrl = this.audioUrl();
     if (previousUrl) {
+      const media = this.media()?.nativeElement;
+      if (media) {
+        media.pause();
+        media.removeAttribute('src');
+        media.load();
+      }
       URL.revokeObjectURL(previousUrl);
       console.debug('[TracksPage] ObjectURL révoquée');
     }
     this.audioUrl.set(null);
+    this.analysis.reset();
   }
 }

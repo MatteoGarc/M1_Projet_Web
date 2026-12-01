@@ -55,6 +55,8 @@ describe('TracksPageComponent', () => {
   const deleteButtons = () => [...el().querySelectorAll<HTMLButtonElement>('.track-card__delete')];
 
   beforeEach(async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
     dialogAnswer = true;
     dialog.open.mockReset();
     dialog.open.mockImplementation(() => ({ afterClosed: (): Observable<boolean | undefined> => of(dialogAnswer) }));
@@ -389,7 +391,8 @@ describe('TracksPageComponent', () => {
       fixture.detectChanges();
 
       expect(el().querySelector('[role="alert"]')?.textContent).toContain('Piste inconnue (HTTP 404)');
-      expect(el().querySelector('audio')).toBeNull();
+      expect(el().querySelector('audio')?.hidden).toBe(true);
+      expect(el().querySelector('audio')?.getAttribute('src')).toBeNull();
     });
 
     it('supprimer la piste en cours de lecture arrête le lecteur', async () => {
@@ -403,7 +406,8 @@ describe('TracksPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.currentTrack()).toBeNull();
-      expect(el().querySelector('audio')).toBeNull();
+      expect(el().querySelector('audio')?.hidden).toBe(true);
+      expect(el().querySelector('audio')?.getAttribute('src')).toBeNull();
     });
 
     it('quitter la page révoque l’URL du lecteur', async () => {
