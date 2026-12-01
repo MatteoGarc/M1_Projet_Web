@@ -7,7 +7,10 @@ import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Page } from '../../shared/models/page.model';
 import { Track } from '../../shared/models/track.model';
+import { DownloadService } from '../../shared/services/download.service';
 import { NotificationService } from '../../shared/services/notification.service';
+import { PreferencesService } from '../../shared/services/preferences.service';
+import { ExportDialogComponent } from '../export-dialog/export-dialog';
 import { TracksPageComponent } from './tracks-page';
 
 /**
@@ -25,10 +28,11 @@ describe('TracksPageComponent', () => {
   let fixture: ComponentFixture<TracksPageComponent>;
   let component: TracksPageComponent;
   let http: HttpTestingController;
-  /** Réponse que le faux dialogue renverra (`true` = confirmer). */
-  let dialogAnswer: boolean | undefined;
+  /** Réponse que le faux dialogue renverra (`true` = confirmer ; un objet pour la boîte d'export). */
+  let dialogAnswer: unknown;
   const dialog = { open: vi.fn() };
   const notifications = { success: vi.fn(), error: vi.fn() };
+  const downloads = { save: vi.fn() };
 
   const tracks: Track[] = [
     { id: 't1', title: 'Blues en La', originalName: 'song1.mp3', mimeType: 'audio/mpeg', size: 2048, createdAt: '2026-10-05T10:00:00.000Z' },
@@ -57,9 +61,11 @@ describe('TracksPageComponent', () => {
   beforeEach(async () => {
     dialogAnswer = true;
     dialog.open.mockReset();
-    dialog.open.mockImplementation(() => ({ afterClosed: (): Observable<boolean | undefined> => of(dialogAnswer) }));
+    dialog.open.mockImplementation(() => ({ afterClosed: (): Observable<unknown> => of(dialogAnswer) }));
     notifications.success.mockReset();
     notifications.error.mockReset();
+    downloads.save.mockReset();
+    localStorage.clear();
 
     TestBed.configureTestingModule({
       imports: [TracksPageComponent],
@@ -70,6 +76,8 @@ describe('TracksPageComponent', () => {
         provideRouter([]),
         { provide: MatDialog, useValue: dialog },
         { provide: NotificationService, useValue: notifications },
+        // jsdom ne sait pas télécharger : l'enregistrement de l'archive est espionné.
+        { provide: DownloadService, useValue: downloads },
       ],
     });
 
@@ -78,7 +86,10 @@ describe('TracksPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
 
   /** Le constructeur appelle `load()` : on répond à cette première requête. */
   async function displayTracks(items = tracks): Promise<void> {
@@ -414,6 +425,96 @@ describe('TracksPageComponent', () => {
       fixture.destroy();
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake-url');
     });
+  });
+
+  // -------------------------------------------------------------------
+  // Préférences et export
+  // -------------------------------------------------------------------
+  it('demande au serveur le nombre de pistes par page choisi dans les Paramètres', async () => {
+    await displayTracks();
+    TestBed.inject(PreferencesService).update({ tracksPerPage: 20 });
+    component.load();
+    const req = http.expectOne((r) => r.url === '/api/tracks');
+    expect(req.request.params.get('limit')).toBe('20');
+    req.flush({ ...page(tracks), limit: 20 });
+  });
+
+  it('« Exporter » ouvre la boîte d’export avec la piste et le format préféré, puis confirme le résultat', async () => {
+    TestBed.inject(PreferencesService).update({ exportFormat: 'mp3' });
+    await displayTracks();
+    dialogAnswer = { fileName: 'Blues en La.mp3', format: 'mp3' };
+
+    el().querySelector<HTMLButtonElement>('.track-card__export')?.click();
+
+    expect(dialog.open).toHaveBeenCalledWith(
+      ExportDialogComponent,
+      expect.objectContaining({ data: { track: tracks[0], format: 'mp3' } }),
+    );
+    expect(notifications.success).toHaveBeenCalledWith('« Blues en La » exportée : Blues en La.mp3');
+  });
+
+  it('export annulé : aucune notification', async () => {
+    await displayTracks();
+    dialogAnswer = undefined;
+    component.openExport(tracks[0]);
+    expect(notifications.success).not.toHaveBeenCalled();
+  });
+
+  const exportBarButton = (label: string) =>
+    [...el().querySelectorAll<HTMLButtonElement>('.export-bar button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+
+  it('« Tout exporter (ZIP) » télécharge l’archive de toute la bibliothèque puis l’enregistre', async () => {
+    await displayTracks();
+    exportBarButton('Tout exporter (ZIP)').click();
+
+    const req = http.expectOne('/api/tracks/export');
+    expect(req.request.params.has('ids')).toBe(false);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Préparation de l’archive');
+    expect(exportBarButton('Tout exporter (ZIP)').disabled).toBe(true);
+
+    const zip = new Blob(['PK']);
+    req.flush(zip, { headers: { 'Content-Disposition': 'attachment; filename="gpc.zip"', 'X-Exported-Tracks': '2' } });
+    expect(downloads.save).toHaveBeenCalledWith(zip, 'gpc.zip');
+  });
+
+  it('mode sélection : cases à cocher, compteur, « toute la page », export des seules pistes cochées', async () => {
+    await displayTracks();
+    expect(el().querySelectorAll('.track-card input[type="checkbox"]').length).toBe(0);
+
+    exportBarButton('Sélectionner des pistes').click();
+    fixture.detectChanges();
+    const boxes = () => [...el().querySelectorAll<HTMLInputElement>('.track-card input[type="checkbox"]')];
+    expect(boxes().length).toBe(2);
+    expect(exportBarButton('Exporter la sélection (ZIP)').disabled).toBe(true);
+
+    boxes()[1].click();
+    fixture.detectChanges();
+    expect(el().querySelector('.export-bar__count')?.textContent?.trim()).toBe('1 piste sélectionnée');
+
+    exportBarButton('Exporter la sélection (ZIP)').click();
+    const req = http.expectOne((r) => r.url === '/api/tracks/export');
+    expect(req.request.params.get('ids')).toBe('t2');
+    req.flush(new Blob(['PK']));
+
+    exportBarButton('Cocher toute la page').click();
+    fixture.detectChanges();
+    expect(el().querySelector('.export-bar__count')?.textContent?.trim()).toBe('2 pistes sélectionnées');
+
+    el().querySelector<HTMLButtonElement>('.export-bar .link')?.click();
+    fixture.detectChanges();
+    expect(component.selectedCount()).toBe(0);
+    expect(boxes().length).toBe(0);
+  });
+
+  it('une piste supprimée est retirée de la sélection', async () => {
+    await displayTracks();
+    component.startSelection();
+    component.setSelected(tracks[0], true);
+    component.remove(tracks[0]);
+    http.expectOne('/api/tracks/t1').flush(null, { status: 204, statusText: 'No Content' });
+    expectList().flush(page([tracks[1]]));
+    expect(component.isSelected('t1')).toBe(false);
   });
 
   it('upload : le titre vide est remplacé par le nom du fichier', async () => {

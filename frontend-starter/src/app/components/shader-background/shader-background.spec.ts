@@ -7,6 +7,8 @@ describe('ShaderBackgroundComponent lifecycle', () => {
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    // `toggle()` enregistre la préférence « fond animé » : chaque test repart des valeurs par défaut.
+    localStorage.clear();
   });
 
   // Angular also schedules a frame for its own change detection. Count only the renderer.

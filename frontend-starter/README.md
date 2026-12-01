@@ -1,6 +1,6 @@
 # Frontend Angular de Guitar Practice Cloud
 
-Application Angular 22 de Guitar Practice Cloud : authentification, bibliothèque de pistes et enregistreur multipiste.
+Application Angular 22 de Guitar Practice Cloud : authentification, bibliothèque de pistes, export, enregistreur multipiste et paramètres.
 Pour la vue d'ensemble du projet, voir le [README principal](../README.md). Pour l'architecture détaillée, voir [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Prérequis
@@ -42,24 +42,31 @@ src/
     ├── routes.ts               Routes, guards et chargement à la demande de /record
     ├── components/             Un dossier par composant (.ts, .html, .css, .spec.ts)
     │   ├── app/                Coquille : en-tête, navigation, <router-outlet>
-    │   ├── login-page/  register-page/  profile-page/
-    │   ├── tracks-page/        Bibliothèque : liste paginée, import, lecture, suppression
-    │   ├── track-card/         Carte d'une piste
+    │   ├── login-page/  register-page/
+    │   ├── tracks-page/        Bibliothèque : liste paginée, import, lecture, suppression, export
+    │   ├── track-card/         Carte d'une piste (actions, case de sélection)
+    │   ├── export-dialog/      Boîte « Exporter » d'une piste (format, nom, conversion)
+    │   ├── library-export-status/  Progression d'une archive ZIP (bibliothèque et Paramètres)
     │   ├── recorder-page/      Enregistreur (chargé à la demande)
     │   ├── take-editor/        Réglages d'une prise (composant de présentation)
     │   ├── waveform/           Forme d'onde sur <canvas>
+    │   ├── settings-page/      Paramètres (chargés à la demande) : apparence, bibliothèque, données
+    │   ├── account-settings/   Nom, email et mot de passe
+    │   ├── delete-account/     Suppression du compte (« zone de danger »)
+    │   ├── form-status/        Message de succès ou d'erreur d'un formulaire
     │   ├── confirm-dialog/     Dialogue de confirmation générique (Material)
     │   └── shader-background/  Fond animé WebGL
     └── shared/
-        ├── audio/              Moteur audio : capture, circuit d'effets, lecture, mixage, MP3
-        ├── services/           AuthService, TrackService, AudioInputService, NotificationService
+        ├── audio/              Moteur audio : capture, circuit d'effets, lecture, mixage, MP3 et WAV, conversion
+        ├── services/           AuthService, TrackService, LibraryExportService, PreferencesService,
+        │                       DownloadService, AudioInputService, NotificationService
         ├── interceptors/       Ajout du JWT, gestion des 401
         ├── guards/             authGuard, unsavedChangesGuard
-        ├── models/             Interfaces TypeScript (User, Track, Page, Take…)
+        ├── models/             Interfaces et états (User, Track, Page, Take, Preferences, exports…)
         ├── validators/         Validation des fichiers audio avant l'upload
         ├── pipes/              FileSizePipe (octets → « 1,4 Mo »)
-        ├── utils/              Messages d'erreur HTTP, état d'upload
-        └── testing/            Faux MediaRecorder et fausse Web Audio API pour les tests
+        ├── utils/              Messages d'erreur HTTP, états d'upload et de téléchargement, formats audio
+        └── testing/            Faux MediaRecorder, fausse Web Audio API, lecture de Blob pour les tests
 ```
 
 Le rôle de chaque module audio et les choix techniques (XHR pour la progression de l'upload, lecture par Blob, Signals…) sont expliqués dans [`ARCHITECTURE.md`](../ARCHITECTURE.md), section « Frontend ».
@@ -75,6 +82,7 @@ Les règles complètes sont dans [`best-practices.md`](best-practices.md) et [`A
 - **Les composants n'appellent jamais `HttpClient`** directement : ils passent par un service.
 - Blocs `subscribe({ next, error })` explicites aux frontières (action de l'utilisateur, appel HTTP), pour suivre le comportement dans la console.
 - Accessibilité WCAG AA : libellés, focus clavier, contrastes, régions `aria-live` pour les messages.
+- **Couleurs** : toujours les variables de thème `--gpc-*` de `src/styles.css` (`var(--gpc-text)`, `var(--gpc-accent)`…), jamais de couleur en dur. C'est ce qui permet au thème sombre et aux couleurs d'accent de s'appliquer partout. Une couleur qui n'existe pas encore s'ajoute comme jeton dans `styles.css`, en thème clair **et** sombre.
 - Aucun secret dans le code : le seul secret côté client est le JWT de l'utilisateur, stocké dans `localStorage` sous la clé `gpc_token`.
 - Toute modification d'une route de l'API passe par une mise à jour de [`API_CONTRACT.md`](../API_CONTRACT.md).
 
@@ -83,7 +91,8 @@ Les règles complètes sont dans [`best-practices.md`](best-practices.md) et [`A
 Les tests utilisent **Vitest** dans **jsdom**, à travers le builder `@angular/build:unit-test`.
 
 - **Appels HTTP** : simulés avec `HttpTestingController`. Aucun backend n'est nécessaire.
-- **API audio du navigateur** (`MediaRecorder`, `AudioContext`…) : absentes de jsdom, elles sont remplacées par les doublures de `shared/testing/`.
+- **API audio du navigateur** (`MediaRecorder`, `AudioContext`…) : absentes de jsdom, elles sont remplacées par les doublures de `shared/testing/`. La conversion audio s'injecte par le jeton `AUDIO_CONVERTER`, et l'enregistrement d'un fichier par `DownloadService` : les tests les remplacent par des espions.
+- **Préférences** : `PreferencesService` lit `localStorage` à sa création. Un test qui en modifie doit vider `localStorage` après lui.
 - **Parcours complets** dans un vrai navigateur : voir les tests de bout en bout dans [`../e2e`](../e2e/README.md).
 
 Après une modification, lancez `npm test` et `npm run build`, puis vérifiez le comportement dans le navigateur (onglet Réseau des outils de développement).

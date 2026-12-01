@@ -1,7 +1,7 @@
 # Tests de bout en bout (Playwright)
 
 Ces tests pilotent un vrai navigateur sur la vraie application : build Angular, backend Express, base MongoDB.
-Ils vérifient les parcours complets : inscription et connexion, import, lecture, suppression et pagination des pistes, enregistreur (avec un faux micro), affichage mobile, clavier et erreurs JavaScript.
+Ils vérifient les parcours complets : inscription et connexion, import, lecture, suppression et pagination des pistes, export (fichier téléchargé vérifié octet par octet, conversion MP3, archives ZIP), paramètres (thème conservé après rechargement, mot de passe, email, suppression du compte), enregistreur (avec un faux micro), affichage mobile, clavier et erreurs JavaScript.
 
 ## Lancer les tests
 
@@ -53,6 +53,8 @@ Pour un essai rapide, utilisez `--browsers=chromium`, ou réutilisez un `mongod`
 ## Limites connues
 
 - **WebKit** n'a pas de faux micro : les tests de l'enregistreur y sont ignorés. L'enregistreur reste à vérifier à la main sur un vrai Safari.
+- **WebKit sous Windows** ne décode pas l'audio et ne donne pas le focus à un bouton cliqué. Deux tests y échouent pour cette raison, avec ou sans les dernières fonctionnalités : la lecture d'un WAV importé et le retour du focus après la boîte de suppression. Le test de conversion MP3 y est ignoré. Sous macOS et Linux, ces limites ne s'appliquent pas.
+- **`E2E_CHROMIUM_EXECUTABLE`** : avec Microsoft Edge, le champ « fichier » affiche un texte plus long qu'avec Chromium (« Aucun fichier n'a été sélectionné »). Le test « mobile 360 px » a ainsi révélé un débordement, depuis corrigé.
 - **Linux** : les navigateurs Playwright ont besoin de bibliothèques système. Le lanceur ne les installe jamais, car il faudrait `sudo` et cela laisserait des traces.
   S'il en manque, le message d'erreur de Playwright les liste. Vous pouvez alors les installer vous-même, en connaissance de cause, ou vous limiter à `--browsers=chromium,firefox`.
 - **Animations** : les tests tournent avec « animations réduites » (`reducedMotion: 'reduce'`).

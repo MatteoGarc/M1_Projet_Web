@@ -60,7 +60,7 @@ describe('RegisterPageComponent (API simulée)', () => {
     expect([...el().querySelectorAll('input')].map((i) => i.value)).toEqual(['', '', '']);
   });
 
-  it('succès (201) : POST /api/auth/register, token stocké puis redirection vers /profile', async () => {
+  it('succès (201) : POST /api/auth/register, token stocké puis redirection vers la bibliothèque', async () => {
     fill('Alice', 'alice@example.com', 'motdepasse');
     await submit();
 
@@ -73,7 +73,7 @@ describe('RegisterPageComponent (API simulée)', () => {
     );
 
     expect(localStorage.getItem('gpc_token')).toBe('jwt-alice');
-    expect(navigate).toHaveBeenCalledWith('/profile');
+    expect(navigate).toHaveBeenCalledWith('/tracks');
   });
 
   it('409 (email déjà utilisé) : message du serveur affiché', async () => {

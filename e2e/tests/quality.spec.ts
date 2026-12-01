@@ -18,7 +18,7 @@ test.describe('Qualité', () => {
         }
       });
 
-      for (const url of ['/tracks', '/profile', '/record']) {
+      for (const url of ['/tracks', '/settings', '/record']) {
         await page.goto(url);
         await page.waitForLoadState('networkidle');
       }
@@ -26,7 +26,7 @@ test.describe('Qualité', () => {
     });
   });
 
-  for (const url of ['/login', '/register', '/tracks', '/record']) {
+  for (const url of ['/login', '/register', '/tracks', '/settings', '/record']) {
     test(`mobile 360 px : pas de défilement horizontal sur ${url}`, async ({ signedInPage: page, account, request }) => {
       await uploadTrack(request, account, 'Un titre de piste assez long pour tester le retour à la ligne sur mobile');
       await page.setViewportSize({ width: 360, height: 740 });

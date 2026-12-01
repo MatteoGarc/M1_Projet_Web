@@ -90,4 +90,32 @@ export class TrackService {
       responseType: 'blob',
     });
   }
+
+  /**
+   * Même fichier que `audio()`, mais avec la progression du TÉLÉCHARGEMENT
+   * (export d'une piste) : `reportDownloadProgress` + `observe: 'events'`
+   * émettent des `DownloadProgress` puis la `Response` contenant le Blob.
+   */
+  download(id: string): Observable<HttpEvent<Blob>> {
+    return this.http.get(`/api/tracks/${encodeURIComponent(id)}/audio`, {
+      responseType: 'blob',
+      observe: 'events',
+      reportDownloadProgress: true,
+    });
+  }
+
+  /**
+   * Archive ZIP de la bibliothèque : `GET /api/tracks/export`, ou seulement
+   * les pistes choisies avec `?ids=a,b,c`. Le serveur annonce la taille
+   * (`Content-Length`) : la progression est donc connue dès le début.
+   */
+  exportArchive(ids?: readonly string[]): Observable<HttpEvent<Blob>> {
+    const params = ids ? new HttpParams().set('ids', ids.join(',')) : undefined;
+    return this.http.get('/api/tracks/export', {
+      params,
+      responseType: 'blob',
+      observe: 'events',
+      reportDownloadProgress: true,
+    });
+  }
 }

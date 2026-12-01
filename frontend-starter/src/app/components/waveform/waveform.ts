@@ -13,7 +13,7 @@ const BUCKETS = 400;
   template: `<canvas #canvas role="img" [attr.aria-label]="label()"></canvas>`,
   styles: `
     :host { display: block; }
-    canvas { display: block; width: 100%; height: 72px; background: #f1f8f5; border-radius: 8px; }
+    canvas { display: block; width: 100%; height: 72px; background: var(--gpc-surface-alt, #f1f8f5); border-radius: 8px; }
   `,
 })
 export class WaveformComponent {
@@ -50,18 +50,24 @@ export class WaveformComponent {
     if (!g) return;
     g.clearRect(0, 0, width, height);
 
+    // Un <canvas> ne comprend pas var(--…) : on lit les couleurs du thème
+    // (src/styles.css), avec les couleurs du thème clair par défaut.
+    const theme = getComputedStyle(canvas);
+    const muted = theme.getPropertyValue('--gpc-wave-muted').trim() || '#b8cbc5';
+    const cursor = theme.getPropertyValue('--gpc-wave-cursor').trim() || '#123d32';
+
     // Normalisation : une prise enregistrée faiblement reste lisible.
     const loudest = peaks.reduce((max, value) => Math.max(max, value), 0.01);
     const bar = width / peaks.length;
     for (let i = 0; i < peaks.length; i++) {
       const position = (i + 0.5) / peaks.length;
       const h = Math.max(1, (peaks[i] / loudest) * (height * 0.9));
-      g.fillStyle = position >= start && position <= end ? color : '#b8cbc5';
+      g.fillStyle = position >= start && position <= end ? color : muted;
       g.fillRect(i * bar, (height - h) / 2, Math.max(1, bar - ratio * 0.5), h);
     }
 
     // Repères de coupe.
-    g.fillStyle = '#123d32';
+    g.fillStyle = cursor;
     g.fillRect(start * width - ratio, 0, 2 * ratio, height);
     g.fillRect(end * width - ratio, 0, 2 * ratio, height);
   }

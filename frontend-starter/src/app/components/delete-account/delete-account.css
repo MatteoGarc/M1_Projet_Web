@@ -1,0 +1,9 @@
+:host { display: block; }
+
+.danger-zone { border: 1px solid var(--gpc-danger-border); }
+h2 { margin-top: 0; color: var(--gpc-danger-text); }
+form { max-width: 26rem; }
+.inline { display: flex; align-items: center; gap: 0.5rem; }
+.inline input { width: 1.1rem; height: 1.1rem; margin: 0; }
+.danger { justify-self: start; color: #fff; background: var(--gpc-danger); }
+button:focus-visible { outline: 3px solid var(--gpc-focus); outline-offset: 2px; }

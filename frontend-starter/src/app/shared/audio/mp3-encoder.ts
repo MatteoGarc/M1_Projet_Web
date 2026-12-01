@@ -28,11 +28,14 @@ const FRAMES_PER_SLICE = 200;
  * l'interface reste réactive et la barre de progression avance.
  *
  * @param onProgress reçoit un pourcentage de 0 à 100.
+ * @param signal    permet d'annuler l'encodage (export abandonné) : l'erreur
+ *                  `AbortError` est levée entre deux tranches.
  */
 export async function encodeMp3(
   audio: PcmAudio,
   onProgress: (percent: number) => void = () => undefined,
   kbps = MP3_KBPS,
+  signal?: AbortSignal,
 ): Promise<Blob> {
   const left = audio.channels[0];
   if (!left) throw new Error('Son vide : rien à encoder.');
@@ -47,6 +50,7 @@ export async function encodeMp3(
 
   const total = left.length;
   for (let start = 0; start < total; start += FRAME * FRAMES_PER_SLICE) {
+    throwIfAborted(signal);
     const sliceEnd = Math.min(total, start + FRAME * FRAMES_PER_SLICE);
     for (let i = start; i < sliceEnd; i += FRAME) {
       const end = Math.min(sliceEnd, i + FRAME);
@@ -59,6 +63,11 @@ export async function encodeMp3(
   keep(encoder.flush());
 
   return new Blob(parts, { type: 'audio/mpeg' });
+}
+
+/** Lève une `AbortError` (comme `fetch`) si l'opération a été annulée. */
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DOMException('Opération annulée', 'AbortError');
 }
 
 /** Convertit des échantillons flottants (-1 → 1) en entiers 16 bits. */

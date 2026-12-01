@@ -1,4 +1,5 @@
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, NgZone, signal, viewChild } from '@angular/core';
+import { PreferencesService } from '../../shared/services/preferences.service';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shader-source';
 
 const FRAME_INTERVAL = 1000 / 30;
@@ -12,8 +13,10 @@ const MAX_PIXELS = 2_000_000;
 export class ShaderBackgroundComponent {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly zone = inject(NgZone);
+  private readonly preferences = inject(PreferencesService);
   readonly reducedMotion = signal(false);
-  readonly enabled = signal(true);
+  /** Choix de l'utilisateur, mémorisé dans ses préférences (bouton ci-dessous ou page Paramètres). */
+  readonly enabled = computed(() => this.preferences.preferences().backgroundAnimation);
   readonly available = signal(false);
   readonly animated = computed(() => this.enabled() && !this.reducedMotion() && this.available());
   private gl: WebGLRenderingContext | null = null;
@@ -43,7 +46,7 @@ export class ShaderBackgroundComponent {
   }
 
   toggle(): void {
-    this.enabled.update((value) => !value);
+    this.preferences.update({ backgroundAnimation: !this.enabled() });
     this.zone.runOutsideAngular(this.syncAnimation);
   }
 

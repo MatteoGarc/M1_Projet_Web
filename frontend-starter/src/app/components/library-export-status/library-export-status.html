@@ -1,0 +1,34 @@
+@let current = exporter.state();
+@switch (current.status) {
+  @case ('preparing') {
+    <div class="export-status">
+      <mat-progress-bar mode="indeterminate" aria-label="Préparation de l’archive" />
+      <p>
+        <span role="status">Préparation de l’archive…</span>
+        <button type="button" class="link" (click)="exporter.cancel()">Annuler l’export</button>
+      </p>
+    </div>
+  }
+  @case ('downloading') {
+    <div class="export-status">
+      <mat-progress-bar
+        [mode]="current.progress === null ? 'indeterminate' : 'determinate'"
+        [value]="current.progress ?? 0"
+        aria-label="Téléchargement de l’archive"
+      />
+      <p>
+        <span>
+          Téléchargement de l’archive : <b>{{ current.progress ?? '…' }} %</b>
+          <small>({{ current.loaded | fileSize }}@if (current.total) { / {{ current.total | fileSize }}})</small>
+        </span>
+        <button type="button" class="link" (click)="exporter.cancel()">Annuler l’export</button>
+      </p>
+    </div>
+  }
+  @case ('error') {
+    <p class="message message--error" role="alert">
+      {{ current.message }}
+      <button type="button" class="link" (click)="exporter.dismiss()">Fermer</button>
+    </p>
+  }
+}

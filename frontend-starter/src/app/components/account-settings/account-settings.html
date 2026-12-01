@@ -1,0 +1,57 @@
+<article class="card" aria-labelledby="account-title">
+  <h2 id="account-title">Compte</h2>
+  @if (auth.currentUser(); as user) {
+    <p class="hint">
+      Connecté en tant que <b>{{ user.email }}</b>, membre depuis le {{ user.createdAt | date: 'dd/MM/yyyy' }}.
+    </p>
+  } @else {
+    <p class="hint" role="status">Chargement du profil…</p>
+  }
+
+  <div class="forms">
+    <!-- =========================== Nom =========================== -->
+    <form [formGroup]="nameForm" (ngSubmit)="saveName()" novalidate aria-labelledby="name-title">
+      <h3 id="name-title">Nom affiché</h3>
+      <label>
+        Nom
+        <input formControlName="name" autocomplete="name" maxlength="80" />
+      </label>
+      <button type="submit" [disabled]="nameStatus().status === 'saving'">Enregistrer le nom</button>
+      <app-form-status [status]="nameStatus()" />
+    </form>
+
+    <!-- ========================== Email ========================== -->
+    <form [formGroup]="emailForm" (ngSubmit)="saveEmail()" novalidate aria-labelledby="email-title">
+      <h3 id="email-title">Adresse email</h3>
+      <label>
+        Nouvelle adresse email
+        <input type="email" formControlName="email" autocomplete="email" />
+      </label>
+      <label>
+        Mot de passe actuel
+        <input type="password" formControlName="password" autocomplete="current-password" />
+      </label>
+      <button type="submit" [disabled]="emailStatus().status === 'saving'">Modifier l’email</button>
+      <app-form-status [status]="emailStatus()" />
+    </form>
+
+    <!-- ====================== Mot de passe ====================== -->
+    <form [formGroup]="passwordForm" (ngSubmit)="savePassword()" novalidate aria-labelledby="password-title">
+      <h3 id="password-title">Mot de passe</h3>
+      <label>
+        Mot de passe actuel
+        <input type="password" formControlName="currentPassword" autocomplete="current-password" />
+      </label>
+      <label>
+        Nouveau mot de passe <small class="hint">({{ minPasswordLength }} caractères minimum)</small>
+        <input type="password" formControlName="newPassword" autocomplete="new-password" />
+      </label>
+      <label>
+        Confirmer le nouveau mot de passe
+        <input type="password" formControlName="confirmation" autocomplete="new-password" />
+      </label>
+      <button type="submit" [disabled]="passwordStatus().status === 'saving'">Modifier le mot de passe</button>
+      <app-form-status [status]="passwordStatus()" />
+    </form>
+  </div>
+</article>

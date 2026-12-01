@@ -9,25 +9,39 @@ import { ConfirmDialogData } from '../../shared/models/confirm-dialog-data.model
 import { Track } from '../../shared/models/track.model';
 import { UPLOAD_IDLE, UploadState } from '../../shared/models/upload-state.model';
 import { FileSizePipe } from '../../shared/pipes/file-size.pipe';
+import { LibraryExportService } from '../../shared/services/library-export.service';
 import { NotificationService } from '../../shared/services/notification.service';
-import { TRACKS_PAGE_SIZE, TrackService } from '../../shared/services/track.service';
+import { PreferencesService } from '../../shared/services/preferences.service';
+import { TrackService } from '../../shared/services/track.service';
 import { httpErrorMessage } from '../../shared/utils/http-error-message';
 import { uploadStateFromEvent } from '../../shared/utils/upload-state';
 import { AUDIO_ACCEPT, validateAudioFile } from '../../shared/validators/audio-file.validator';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
+import { ExportDialogComponent, ExportDialogData, ExportDialogResult } from '../export-dialog/export-dialog';
+import { LibraryExportStatusComponent } from '../library-export-status/library-export-status';
 import { TrackCardComponent } from '../track-card/track-card';
 import { ShaderBackgroundComponent } from '../shader-background/shader-background';
 
 /**
  * Page « Backing tracks » : bibliothèque paginée côté serveur (Mission 2),
  * upload et lecture audio authentifiée (Mission 3), suppression d'une piste
- * (TP3 Mission 5) et progression de l'upload (TP3 Mission 6).
+ * (TP3 Mission 5), progression de l'upload (TP3 Mission 6), et export :
+ * d'une piste (boîte « Exporter »), d'une sélection ou de toute la
+ * bibliothèque (archive ZIP).
  *
  * Ce composant n'appelle JAMAIS `HttpClient` : toutes les requêtes passent
- * par `TrackService`.
+ * par `TrackService` et `LibraryExportService`.
  */
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, MatProgressBar, FileSizePipe, TrackCardComponent, ShaderBackgroundComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatProgressBar,
+    FileSizePipe,
+    TrackCardComponent,
+    ShaderBackgroundComponent,
+    LibraryExportStatusComponent,
+  ],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
@@ -35,11 +49,14 @@ export class TracksPageComponent {
   private readonly service = inject(TrackService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
+  private readonly preferences = inject(PreferencesService);
+  readonly exporter = inject(LibraryExportService);
 
   // ---------------------------------------------------------------------
   // Mission 2 — état de la bibliothèque paginée (Signals)
   // ---------------------------------------------------------------------
-  readonly limit = TRACKS_PAGE_SIZE;
+  /** Pistes par page : préférence de l'utilisateur (5 par défaut, 20 au plus). */
+  readonly limit = computed(() => this.preferences.preferences().tracksPerPage);
   /** Pistes de la page courante UNIQUEMENT (jamais toute la collection). */
   readonly tracks = signal<Track[]>([]);
   /** Page courante (1-indexée, comme le backend). */
@@ -105,6 +122,15 @@ export class TracksPageComponent {
   readonly deletingIds = signal<ReadonlySet<string>>(new Set());
 
   // ---------------------------------------------------------------------
+  // Export : sélection de pistes pour une archive ZIP
+  // ---------------------------------------------------------------------
+  /** Mode sélection : une case à cocher apparaît sur chaque card. */
+  readonly selecting = signal(false);
+  /** Pistes cochées, conservées d'une page à l'autre (même principe que `deletingIds`). */
+  readonly selectedIds = signal<ReadonlySet<string>>(new Set());
+  readonly selectedCount = computed(() => this.selectedIds().size);
+
+  // ---------------------------------------------------------------------
   // Mission 3 — lecture audio
   // ---------------------------------------------------------------------
   /** `blob:` URL affectée au lecteur `<audio>`. */
@@ -141,7 +167,7 @@ export class TracksPageComponent {
 
     const requestedPage = this.page();
     this.listRequest = this.service
-      .list(requestedPage, this.limit)
+      .list(requestedPage, this.limit())
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (response) => {
@@ -329,6 +355,7 @@ export class TracksPageComponent {
         next: () => {
           console.debug('[TracksPage] Piste supprimée', track.id);
           this.stopIfPlaying(track.id);
+          this.setSelected(track, false);
           this.notifications.success(`« ${track.title} » a été supprimée.`);
           // Rafraîchir la page COURANTE depuis le serveur : une piste de la
           // page suivante « remonte », le total et le nombre de pages sont
@@ -380,6 +407,75 @@ export class TracksPageComponent {
       this.revokeAudioUrl();
       this.currentTrack.set(null);
     }
+  }
+
+  // =============================== Export ================================
+
+  /**
+   * Boîte « Exporter » d'une piste. C'est elle qui télécharge, convertit
+   * et enregistre le fichier ; la page ne fait qu'afficher le résultat.
+   */
+  openExport(track: Track): void {
+    this.dialog
+      .open<ExportDialogComponent, ExportDialogData, ExportDialogResult>(ExportDialogComponent, {
+        data: { track, format: this.preferences.preferences().exportFormat },
+        ariaModal: true,
+        autoFocus: 'first-tabbable',
+        restoreFocus: true,
+        width: '34rem',
+        maxWidth: 'calc(100vw - 2rem)',
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result) {
+          this.notifications.success(`« ${track.title} » exportée : ${result.fileName}`);
+        } else {
+          console.debug('[TracksPage] Export annulé', track.id);
+        }
+      });
+  }
+
+  /** Archive ZIP de toute la bibliothèque. */
+  exportAll(): void {
+    this.exporter.start();
+  }
+
+  /** Archive ZIP des pistes cochées (toutes pages confondues). */
+  exportSelection(): void {
+    if (this.selectedCount() === 0) return;
+    this.exporter.start([...this.selectedIds()]);
+  }
+
+  startSelection(): void {
+    this.selecting.set(true);
+  }
+
+  /** Quitte le mode sélection et décoche tout. */
+  stopSelection(): void {
+    this.selecting.set(false);
+    this.selectedIds.set(new Set());
+  }
+
+  isSelected(trackId: string): boolean {
+    return this.selectedIds().has(trackId);
+  }
+
+  setSelected(track: Track, selected: boolean): void {
+    if (this.isSelected(track.id) === selected) return;
+    this.selectedIds.update((ids) => {
+      const next = new Set(ids);
+      if (selected) {
+        next.add(track.id);
+      } else {
+        next.delete(track.id);
+      }
+      return next;
+    });
+  }
+
+  /** Coche toutes les pistes de la page affichée. */
+  selectPage(): void {
+    this.selectedIds.update((ids) => new Set([...ids, ...this.tracks().map((track) => track.id)]));
   }
 
   // ====================== Mission 3 : lecture audio ======================

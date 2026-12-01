@@ -1,4 +1,26 @@
 :host { display: block; }
 
-/* Keep navigation above the library's fixed decorative background. */
-header { position: relative; z-index: 1; }
+/*
+ * Barre du haut « collante » : elle reste visible pendant le défilement.
+ * z-index au-dessus du contenu et du fond animé de la bibliothèque, mais
+ * sous les dialogues et notifications d'Angular Material (overlay à 1000).
+ */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-shadow: 0 2px 12px #00000033;
+}
+
+/* Nom et slogan côte à côte, avec un espace (ils étaient collés). */
+.brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; }
+
+/* Page en cours : soulignement plus marqué (en plus de aria-current="page"). */
+nav a.is-active { font-weight: 700; text-decoration-thickness: 3px; text-underline-offset: 0.3em; }
+nav a:focus-visible, nav button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* Sur mobile, la barre est plus haute : on la resserre pour qu'elle occupe moins d'écran. */
+@media (max-width: 720px) {
+  header { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  header nav { margin-top: 0.4rem; gap: 0.3rem 0.8rem; }
+}

@@ -14,7 +14,11 @@ Le contrat ne dépend pas du choix de persistance. Le backend actuel stocke les 
 | POST | [`/api/auth/login`](#post-apiauthlogin) | — | JSON `{email, password}` | `200 AuthResponse` |
 | GET | [`/api/users/me`](#get-apiusersme) | JWT | — | `200 User` |
 | PUT | [`/api/users/me`](#put-apiusersme) | JWT | JSON `{name}` | `200 User` |
+| PUT | [`/api/users/me/password`](#put-apiusersmepassword) | JWT + mot de passe | JSON `{currentPassword, newPassword}` | `204` sans corps |
+| PUT | [`/api/users/me/email`](#put-apiusersmeemail) | JWT + mot de passe | JSON `{email, password}` | `200 AuthResponse` (nouveau token) |
+| DELETE | [`/api/users/me`](#delete-apiusersme) | JWT + mot de passe | JSON `{password}` | `204` sans corps |
 | GET | [`/api/tracks?page=1&limit=5`](#get-apitracks) | JWT | — | `200 Page<Track>` |
+| GET | [`/api/tracks/export?ids=…`](#get-apitracksexport) | JWT | — | `200` archive ZIP (`application/zip`) |
 | POST | [`/api/tracks`](#post-apitracks) | JWT | multipart : `audio`, `title` | `201 Track` |
 | GET | [`/api/tracks/:id/audio`](#get-apitracksidaudio) | JWT | — | `200` contenu binaire du fichier audio |
 | DELETE | [`/api/tracks/:id`](#delete-apitracksid) | JWT | — | `204` sans corps |
@@ -43,6 +47,7 @@ Authorization: Bearer <token>
 - Le token est un **JWT** signé avec `JWT_SECRET` (algorithme HS256, celui par défaut de `jsonwebtoken`). Il est renvoyé par l'inscription et la connexion.
 - Il contient `sub` (identifiant MongoDB de l'utilisateur), `email`, `iat` et `exp`. Il ne contient jamais le mot de passe.
 - Il est **valable 2 heures** et il n'existe pas de route de renouvellement. À expiration, il faut se reconnecter.
+- Les opérations sensibles du compte (mot de passe, email, suppression) exigent **en plus** le mot de passe actuel dans le corps de la requête : un token volé ne suffit pas à prendre le contrôle du compte.
 - L'authentification est vérifiée **avant** tout autre contrôle (pagination, fichier envoyé…). Une requête sans token valide reçoit toujours un `401`, même si elle est par ailleurs invalide, et aucun fichier n'est écrit.
 
 | Cas | Statut | Corps |
@@ -61,9 +66,11 @@ Les erreurs prévues par l'API ont toutes la même forme :
 | Statut | Signification |
 |---|---|
 | `400` | Données invalides (validation, pagination, fichier refusé) |
-| `401` | Authentification absente, invalide ou identifiants incorrects |
+| `401` | Authentification absente, invalide ou identifiants incorrects. Le frontend ferme alors la session, sauf sur `/api/auth/*`. |
+| `403` | Mot de passe de **confirmation** incorrect (routes du compte). Ce n'est pas un `401`, pour ne pas fermer la session. |
 | `404` | Ressource inexistante, ou appartenant à un autre utilisateur |
 | `409` | Email déjà utilisé |
+| `413` | Export trop volumineux (archive ZIP de plus de 4 Gio) |
 | `500` | Erreur serveur inattendue |
 
 Certaines réponses **ne sont pas en JSON**. Elles sont produites par le gestionnaire d'erreurs par défaut d'Express, en HTML :
@@ -243,6 +250,91 @@ Modifie le nom de l'utilisateur connecté. **JWT obligatoire.** Seul `name` est 
 
 ---
 
+### `PUT /api/users/me/password`
+
+Change le mot de passe de l'utilisateur connecté. **JWT obligatoire**, et le mot de passe actuel doit être fourni.
+
+**Corps (JSON)**
+
+```json
+{ "currentPassword": "MotDePasse123!", "newPassword": "NouveauSecret456!" }
+```
+
+| Champ | Règles |
+|---|---|
+| `currentPassword` | Obligatoire ; vérifié par bcrypt |
+| `newPassword` | Au moins 8 caractères ; enregistré uniquement sous forme de hash |
+
+**`204`** : sans corps. La session en cours reste ouverte. Les tokens déjà émis restent valables jusqu'à leur expiration (voir [`docs/LIMITES.md`](docs/LIMITES.md)).
+
+**Erreurs**
+
+| Statut | Corps | Cas |
+|---|---|---|
+| `400` | `{ "message": "Le nouveau mot de passe doit contenir au moins 8 caractères" }` | `newPassword` absent ou trop court (vérifié en premier) |
+| `400` | `{ "message": "Mot de passe requis" }` | `currentPassword` absent ou vide |
+| `401` | voir [Authentification](#authentification) | |
+| `403` | `{ "message": "Mot de passe actuel incorrect" }` | Mot de passe actuel faux |
+| `404` | `{ "message": "Utilisateur inconnu" }` | Compte supprimé |
+
+> Un mot de passe de confirmation faux renvoie **`403`** et non `401`. `401` signifie « session invalide » : le frontend fermerait la session et renverrait vers `/login`.
+
+---
+
+### `PUT /api/users/me/email`
+
+Change l'adresse email de l'utilisateur connecté. **JWT obligatoire**, et le mot de passe actuel doit être fourni.
+
+**Corps (JSON)**
+
+```json
+{ "email": "camille.nouvelle@example.com", "password": "MotDePasse123!" }
+```
+
+| Champ | Règles |
+|---|---|
+| `email` | Espaces retirés, converti en minuscules ; format `quelque-chose@domaine.extension` sans espace ; unique, sans tenir compte de la casse |
+| `password` | Obligatoire ; mot de passe actuel |
+
+**`200`** : un objet `AuthResponse`, avec un **nouveau token**, car le JWT contient l'email. Le client doit remplacer l'ancien token. Garder la même adresse est accepté et ne modifie rien.
+
+**Erreurs**
+
+| Statut | Corps | Cas |
+|---|---|---|
+| `400` | `{ "message": "Adresse email invalide" }` | Email absent ou mal formé (vérifié en premier) |
+| `400` | `{ "message": "Mot de passe requis" }` | `password` absent ou vide |
+| `401` | voir [Authentification](#authentification) | |
+| `403` | `{ "message": "Mot de passe incorrect" }` | Mot de passe faux |
+| `404` | `{ "message": "Utilisateur inconnu" }` | Compte supprimé |
+| `409` | `{ "message": "Email déjà utilisé" }` | Adresse déjà prise par un autre compte, y compris lors de deux demandes simultanées |
+
+---
+
+### `DELETE /api/users/me`
+
+Supprime **définitivement** le compte de l'utilisateur connecté : toutes ses pistes (métadonnées et fichiers audio), puis l'utilisateur. **JWT obligatoire**, et le mot de passe actuel doit être fourni **dans le corps** de la requête.
+
+**Corps (JSON)**
+
+```json
+{ "password": "MotDePasse123!" }
+```
+
+**`204`** : sans corps. L'adresse email est libérée : elle peut servir à une nouvelle inscription. Les anciens tokens n'ouvrent plus aucune donnée (`GET /api/users/me` répond `404`).
+
+**Erreurs**
+
+| Statut | Corps | Cas |
+|---|---|---|
+| `400` | `{ "message": "Mot de passe requis" }` | Corps absent ou `password` vide |
+| `401` | voir [Authentification](#authentification) | |
+| `403` | `{ "message": "Mot de passe incorrect" }` | Mot de passe faux : rien n'est supprimé |
+| `404` | `{ "message": "Utilisateur inconnu" }` | Compte déjà supprimé |
+| `500` | `{ "message": "Compte supprimé, mais N fichier(s) audio n'ont pas pu être effacés du serveur", "accountDeleted": true }` | **État partiel** : le compte et les métadonnées sont supprimés, mais des fichiers sont restés sur le disque. `accountDeleted: true` indique au client de fermer la session. Un fichier déjà absent n'est pas une erreur. |
+
+---
+
 ### `GET /api/tracks`
 
 Renvoie une page des pistes de l'utilisateur connecté. **JWT obligatoire**, sans corps de requête.
@@ -278,6 +370,58 @@ La valeur de chaque paramètre doit être un entier sûr JavaScript (valeur abso
 | `500` | non garanti (voir [Format des erreurs](#format-des-erreurs)) | Erreur serveur inattendue |
 
 Exemples : `page=1.5`, `page=Infinity`, `limit=NaN`, `page=text`, `limit=`, `page=1&page=2` et `page=9007199254740991&limit=20` renvoient `400`. `page=-4&limit=500` renvoie la page `1` avec au plus `20` pistes.
+
+---
+
+### `GET /api/tracks/export`
+
+Télécharge la bibliothèque de l'utilisateur connecté, ou une sélection de pistes, dans une **archive ZIP** construite à la volée. **JWT obligatoire**, sans corps de requête.
+
+**Paramètre de query** (optionnel, présent au maximum une fois)
+
+| Paramètre | Valeur absente | Valeurs acceptées |
+|---|---|---|
+| `ids` | toute la bibliothèque | Identifiants de pistes (24 caractères hexadécimaux) séparés par des virgules ; espaces autour tolérés ; doublons ignorés ; **200 au maximum** |
+
+Les identifiants inconnus, ou ceux d'un autre utilisateur, sont **ignorés sans erreur**. Une piste d'autrui n'est jamais exportée, et son existence n'est pas révélée.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -OJ http://localhost:3000/api/tracks/export
+curl -H "Authorization: Bearer $TOKEN" -OJ "http://localhost:3000/api/tracks/export?ids=6750a2c4c3d4e5f6a7b8c9e1,6750a2c4c3d4e5f6a7b8c9e2"
+```
+
+**`200`** : l'archive, envoyée en flux.
+
+| En-tête | Valeur |
+|---|---|
+| `Content-Type` | `application/zip` |
+| `Content-Length` | Taille exacte de l'archive, calculée avant l'envoi : le client peut afficher une progression réelle |
+| `Content-Disposition` | `attachment; filename="guitar-practice-cloud-AAAA-MM-JJ.zip"` |
+| `X-Exported-Tracks` | Nombre de pistes présentes dans l'archive |
+| `X-Missing-Tracks` | Nombre de pistes dont le fichier est absent du disque (voir ci-dessous) |
+| `Cache-Control` | `no-store` |
+
+**Contenu de l'archive** (fichiers rangés sans compression, noms en UTF-8) :
+
+```
+pistes/<titre>.<extension d'origine>   une entrée par piste, de la plus récente à la plus ancienne
+bibliotheque.csv                       manifeste
+```
+
+- Les noms de fichiers viennent du **titre** de chaque piste. Les caractères interdits sous Windows (`<>:"/\|?*`) sont remplacés par une espace et la longueur est limitée à 100 caractères. Deux titres identiques, sans tenir compte de la casse, donnent « Titre.mp3 » et « Titre (2).mp3 ».
+- `bibliotheque.csv` : UTF-8 avec BOM, séparateur `;`, colonnes `fichier;titre;nom_d_origine;format;taille_octets;ajoutee_le;statut`. Une cellule commençant par `=`, `+`, `-` ou `@` est préfixée d'une apostrophe, pour qu'un tableur ne l'exécute pas comme une formule.
+- Une piste dont le fichier a **disparu du disque** n'empêche pas l'export des autres : elle est absente du dossier `pistes/`, listée dans le manifeste avec le statut `fichier introuvable sur le serveur`, et comptée dans `X-Missing-Tracks`.
+
+**Erreurs**
+
+| Statut | Corps | Cas |
+|---|---|---|
+| `400` | `{ "message": "Sélection de pistes invalide" }` | `ids` vide, mal formé, répété (`ids=a&ids=b`), structuré (`ids[]=…`) ou de plus de 200 identifiants |
+| `401` | voir [Authentification](#authentification) | Vérifié **avant** tout accès aux données |
+| `404` | `{ "message": "Aucune piste à exporter" }` | Bibliothèque vide, ou aucune des pistes demandées n'appartient à l'utilisateur |
+| `413` | `{ "message": "Export trop volumineux (4 Go maximum) : sélectionnez moins de pistes" }` | L'archive dépasserait 4 Gio ou 65 535 fichiers (le format ZIP64 n'est pas géré) |
+
+Si une erreur survient **pendant** l'envoi, les en-têtes sont déjà partis : le serveur coupe la connexion au lieu d'envoyer une archive tronquée, et le client voit un téléchargement en échec.
 
 ---
 

@@ -4,6 +4,26 @@
     <meta charset="utf-8" />
     <title>Guitar Practice Cloud</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <!--
+      Applique le thème enregistré AVANT le premier affichage, pour éviter un
+      « flash » de thème clair pendant le démarrage d'Angular. Même clé et
+      mêmes valeurs que PreferencesService (src/app/shared/services/preferences.service.ts),
+      qui prend ensuite le relais.
+    -->
+    <script>
+      (function () {
+        try {
+          var p = JSON.parse(localStorage.getItem('gpc_preferences') || '{}') || {};
+          var root = document.documentElement;
+          var dark = p.theme === 'dark' || (p.theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          root.setAttribute('data-theme', dark ? 'dark' : 'light');
+          if (['green', 'blue', 'violet', 'copper'].indexOf(p.accent) >= 0) root.setAttribute('data-accent', p.accent);
+          if (['normal', 'large', 'larger'].indexOf(p.textSize) >= 0) root.setAttribute('data-text-size', p.textSize);
+        } catch (e) {
+          // Stockage indisponible ou valeur illisible : thème par défaut.
+        }
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>
