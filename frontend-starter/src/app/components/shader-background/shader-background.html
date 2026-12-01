@@ -1,11 +1,33 @@
-<div class="backdrop" aria-hidden="true">
-  <canvas #canvas aria-hidden="true" [class.is-visible]="animated()"></canvas>
+<div class="backdrop" aria-hidden="true"></div>
+<div class="visual-controls">
+  <label>Visualisation
+    <select #modePicker [value]="mode()" (change)="changeMode(modePicker.value)">
+      <option value="off">Désactivé</option><option value="reactive">Fond réactif</option>
+      <option value="butterchurn">Butterchurn</option><option value="isf">ISF</option>
+    </select>
+  </label>
+  <label>Intensité <input #intensitySlider type="range" min="0" max="1" step="0.05" [value]="intensity()" (input)="setIntensity(intensitySlider.value)" /></label>
+  <button type="button" [attr.aria-pressed]="enabled()" [disabled]="reducedMotion() || mode() === 'off'" (click)="toggle()">{{ enabled() ? 'Suspendre les visuels' : 'Reprendre les visuels' }}</button>
+  @if (mode() === 'butterchurn' || mode() === 'isf') {
+    <label>{{ mode() === 'isf' ? 'Shader' : 'Preset' }}
+      <select #presetPicker [value]="selection()" (change)="selectPreset(+presetPicker.value)">
+        @for (name of names(); track name; let i = $index) { <option [value]="i">{{ name }}</option> }
+      </select>
+    </label>
+    @if (mode() === 'butterchurn') {
+      <label><input #cycleControl type="checkbox" [checked]="automatic()" (change)="automatic.set(cycleControl.checked)" /> Changer toutes les 30 s</label>
+      <small>L’intensité atténue le rendu des presets.</small>
+    } @else {
+      <label>Détail <input #detailSlider type="range" min="0" max="1" step="0.05" [value]="detail()" (input)="detail.set(+detailSlider.value)" /></label>
+    }
+  }
 </div>
-<div class="animation-controls">
-  <button type="button" [attr.aria-pressed]="animated()" [disabled]="reducedMotion() || !available()" (click)="toggle()">
-    Animations du fond : {{ animated() ? 'activées' : 'désactivées' }}
-  </button>
-  @if (reducedMotion()) {
-    <small>Votre préférence de réduction des animations est active.</small>
+@if (reducedMotion()) { <p role="status">Les animations sont désactivées selon votre préférence de réduction des mouvements.</p> }
+@if (loading()) { <p role="status">Chargement du visualiseur…</p> }
+@if (message()) { <p role="status">{{ message() }} <button type="button" (click)="selectMode(mode())">Réessayer</button> <button type="button" (click)="selectMode('reactive')">Revenir au fond</button></p> }
+<div #surface class="surface" [class.background]="mode() === 'reactive'" [class.panel]="mode() === 'butterchurn' || mode() === 'isf'" [class.immersive]="immersive()" [class.disabled]="mode() === 'off' || reducedMotion()">
+  @if (mode() !== 'off' && mode() !== 'reactive') {
+    <button class="immersive-toggle" type="button" (click)="toggleImmersive()">{{ immersive() ? 'Fermer la vue immersive' : 'Vue immersive' }}</button>
+    @if (!audio.playing && !loading()) { <span class="waiting">Lancez un morceau pour animer la visualisation.</span> }
   }
 </div>
