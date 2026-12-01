@@ -20,6 +20,7 @@ export class ShaderBackgroundComponent {
   readonly available = signal(false);
   readonly loading = signal(false);
   readonly message = signal('');
+  readonly sensitivity = signal(1);
   readonly intensity = signal(0.55);
   readonly selection = signal(0);
   readonly automatic = signal(false);
@@ -119,6 +120,12 @@ export class ShaderBackgroundComponent {
   }
   toggle(): void { this.enabled.update((value) => !value); this.zone.runOutsideAngular(this.sync); }
   setIntensity(value: string): void { this.intensity.set(Math.min(1, Math.max(0, Number(value) || 0))); }
+  setSensitivity(value: string): void {
+    const gain = Number(value);
+    this.sensitivity.set(Number.isFinite(gain) ? Math.min(2, Math.max(0.5, gain)) : 1);
+    this.audio.reaction.sensitivity = this.sensitivity();
+  }
+  resetSettings(): void { this.intensity.set(0.55); this.setSensitivity('1'); }
   async toggleImmersive(): Promise<void> {
     if (this.immersive()) {
       if (document.fullscreenElement === this.host().nativeElement) await document.exitFullscreen();
@@ -161,8 +168,10 @@ export class ShaderBackgroundComponent {
   private readonly render = (now: number): void => {
     this.frame = null;
     if (!this.animated() || document.hidden) return;
-    if (this.last === null || now - this.last >= 1000 / 30 - 0.5) {
-      const delta = this.last === null ? 0 : Math.min(0.1, (now - this.last) / 1000);
+    if (this.last === null || now - this.last >= 1000 / 60 - 0.5) {
+      const elapsed = this.last === null ? 0 : (now - this.last) / 1000;
+      if (elapsed > 0.25) this.audio.reaction.reset(false);
+      const delta = Math.min(0.1, elapsed);
       this.last = now;
       const bands = this.audio.sample(delta);
       const hasMedia = !!this.audio.source;
@@ -182,5 +191,5 @@ export class ShaderBackgroundComponent {
     }
     this.frame = requestAnimationFrame(this.render);
   };
-  private stop(): void { if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; this.last = null; }
+  private stop(): void { if (this.frame !== null) cancelAnimationFrame(this.frame); this.frame = null; this.last = null; this.audio.reaction.reset(false); }
 }

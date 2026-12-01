@@ -1,4 +1,4 @@
-export interface AudioFeatures { bass: number; mid: number; treble: number; energy: number; }
+export interface AudioFeatures { attack?: number; impactId?: number; impactStrength?: number; bass: number; mid: number; treble: number; energy: number; }
 export const silentFeatures = (): AudioFeatures => ({ bass: 0, mid: 0, treble: 0, energy: 0 });
 export const clamp = (value: number): number => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 export function band(spectrum: Uint8Array, sampleRate: number, fftSize: number, low: number, high: number): number {

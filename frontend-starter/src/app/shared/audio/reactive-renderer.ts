@@ -1,3 +1,4 @@
+import { ReactiveMapping } from './reactive-mapping';
 import { AudioFeatures } from './audio-features';
 import { VisualRenderer } from './visual-renderer';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from '../../components/shader-background/shader-source';
@@ -7,7 +8,7 @@ export class ReactiveRenderer implements VisualRenderer {
   private readonly program: WebGLProgram;
   private readonly buffer: WebGLBuffer;
   private readonly shaders: WebGLShader[] = [];
-  private phase = 0;
+  private readonly mapping = new ReactiveMapping();
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
     if (!gl) throw new Error('WebGL indisponible');
@@ -35,9 +36,11 @@ export class ReactiveRenderer implements VisualRenderer {
   resize(width: number, height: number): void { this.gl.viewport(0, 0, width, height); }
   render(_time: number, delta: number, bands: AudioFeatures, intensity: number): void {
     const gl = this.gl;
-    this.phase += delta * (1 + bands.mid * intensity * 0.5);
-    gl.uniform1f(gl.getUniformLocation(this.program, 'iTime'), this.phase);
+    this.mapping.update(bands, intensity, delta);
+    gl.uniform1f(gl.getUniformLocation(this.program, 'iTime'), this.mapping.phase);
     gl.uniform1f(gl.getUniformLocation(this.program, 'intensity'), intensity);
+    gl.uniform1f(gl.getUniformLocation(this.program, 'attack'), this.mapping.attack);
+    gl.uniform2f(gl.getUniformLocation(this.program, 'impactWave'), this.mapping.waveAge, this.mapping.waveStrength);
     gl.uniform4f(gl.getUniformLocation(this.program, 'audioBands'), bands.bass, bands.mid, bands.treble, bands.energy);
     gl.uniform3f(gl.getUniformLocation(this.program, 'iResolution'), gl.drawingBufferWidth, gl.drawingBufferHeight, 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

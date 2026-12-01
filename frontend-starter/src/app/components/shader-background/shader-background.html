@@ -7,6 +7,8 @@
     </select>
   </label>
   <label>Intensité <input #intensitySlider type="range" min="0" max="1" step="0.05" [value]="intensity()" (input)="setIntensity(intensitySlider.value)" /></label>
+  <label>Sensibilité <input #sensitivitySlider type="range" min="0.5" max="2" step="0.05" [value]="sensitivity()" (input)="setSensitivity(sensitivitySlider.value)" /></label>
+  <button type="button" (click)="resetSettings()">Réglages par défaut</button>
   <button type="button" [attr.aria-pressed]="enabled()" [disabled]="reducedMotion() || mode() === 'off'" (click)="toggle()">{{ enabled() ? 'Suspendre les visuels' : 'Reprendre les visuels' }}</button>
   @if (mode() === 'butterchurn' || mode() === 'isf') {
     <label>{{ mode() === 'isf' ? 'Shader' : 'Preset' }}
