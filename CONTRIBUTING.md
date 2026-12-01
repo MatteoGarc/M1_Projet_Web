@@ -97,6 +97,7 @@ Les règles détaillées se trouvent dans les fichiers `best-practices.md` de ch
 - Un composant par dossier (`.ts`, `.html`, `.css` et `.spec.ts` ensemble) ; services, guards, intercepteurs et modèles dans `src/app/shared`.
 - Les composants passent par un service pour tout appel HTTP.
 - Accessibilité WCAG AA : libellés, focus clavier, contrastes, annonces `aria-live`.
+- Couleurs uniquement par les variables de thème `--gpc-*` (`src/styles.css`), pour que le thème sombre et les couleurs d'accent s'appliquent partout. Une nouvelle interface se vérifie en thème clair **et** sombre.
 
 ### Tests
 

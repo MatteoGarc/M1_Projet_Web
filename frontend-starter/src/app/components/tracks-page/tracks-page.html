@@ -102,6 +102,30 @@
         <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
       </div>
 
+      <!-- ============================ Export ============================ -->
+      <div class="export-bar" role="toolbar" aria-label="Exporter des pistes">
+        @if (selecting()) {
+          <span class="export-bar__count" aria-live="polite">
+            {{ selectedCount() }} piste{{ selectedCount() > 1 ? 's' : '' }} sélectionnée{{ selectedCount() > 1 ? 's' : '' }}
+          </span>
+          <button type="button" class="secondary" (click)="selectPage()" [disabled]="tracks().length === 0">
+            Cocher toute la page
+          </button>
+          <button type="button" (click)="exportSelection()" [disabled]="selectedCount() === 0 || exporter.busy()">
+            Exporter la sélection (ZIP)
+          </button>
+          <button type="button" class="link" (click)="stopSelection()">Terminer la sélection</button>
+        } @else {
+          <button type="button" class="secondary" (click)="startSelection()" [disabled]="total() === 0">
+            Sélectionner des pistes
+          </button>
+          <button type="button" class="secondary" (click)="exportAll()" [disabled]="total() === 0 || exporter.busy()">
+            Tout exporter (ZIP)
+          </button>
+        }
+      </div>
+      <app-library-export-status />
+
       <!-- Lecteur : morceau en cours + erreur audio -->
       @if (audioUrl(); as url) {
         <div class="player" aria-label="Lecteur audio" role="region">
@@ -142,8 +166,12 @@
               [playing]="currentTrack()?.id === track.id && audioUrl() !== null"
               [loadingAudio]="loadingTrackId() === track.id"
               [deleting]="isDeleting(track.id)"
+              [selectable]="selecting()"
+              [selected]="isSelected(track.id)"
               (play)="play($event)"
+              (exportTrack)="openExport($event)"
               (remove)="confirmRemove($event)"
+              (selectedChange)="setSelected(track, $event)"
             />
           </li>
         } @empty {

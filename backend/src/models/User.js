@@ -48,6 +48,17 @@ schema.methods.verifyPassword = function (value) {
   return bcrypt.compare(value, this.passwordHash);
 };
 
+/**
+ * Remplace le mot de passe d'un utilisateur existant.
+ * Le hook `pre('validate')` ne hache que les NOUVEAUX utilisateurs : pour un
+ * changement de mot de passe, le hash est calculé ici, puis enregistré par
+ * `save()`. Le mot de passe en clair n'est jamais conservé.
+ */
+schema.methods.setPassword = async function (value) {
+  console.debug(`[user-model] Nouveau hash de mot de passe pour ${this.id}`);
+  this.passwordHash = await bcrypt.hash(value, 10);
+};
+
 /** Retourne uniquement les champs qu'une réponse HTTP peut exposer. */
 schema.methods.toPublic = function () {
   return {

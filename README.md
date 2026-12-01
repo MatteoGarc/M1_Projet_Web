@@ -2,13 +2,15 @@
 
 **Bibliothèque de backing tracks et enregistreur multipiste, directement dans le navigateur.**
 
-Guitar Practice Cloud permet à un musicien de stocker ses pistes d'accompagnement (MP3, WAV, OGG, M4A), de les écouter depuis n'importe quel poste, et d'enregistrer ses propres morceaux en superposant plusieurs prises (mélodie, puis rythmique, puis voix…). Le mixage final est encodé en MP3 dans le navigateur, puis sauvegardé dans sa bibliothèque.
+Guitar Practice Cloud permet à un musicien de stocker ses pistes d'accompagnement (MP3, WAV, OGG, M4A), de les écouter depuis n'importe quel poste, et d'enregistrer ses propres morceaux en superposant plusieurs prises (mélodie, puis rythmique, puis voix…). Le mixage final est encodé en MP3 dans le navigateur, puis sauvegardé dans sa bibliothèque. Chaque piste peut ensuite être **exportée** (dans son format d'origine, en MP3 ou en WAV), ou toute la bibliothèque d'un coup dans une archive ZIP. L'application se **personnalise** : thème clair ou sombre, couleur d'accent, taille du texte.
 
 ![Bibliothèque de pistes](docs/images/02-bibliotheque.png)
 
-| Enregistreur : édition des prises | Enregistreur : entrée audio et enregistrement |
+| Enregistreur : édition des prises | Export d'une piste en MP3 |
 |---|---|
-| ![Éditeur de prises](docs/images/06-prises.png) | ![Enregistrement en cours](docs/images/05-enregistrement.png) |
+| ![Éditeur de prises](docs/images/06-prises.png) | ![Boîte d'export](docs/images/10-export-piste.png) |
+| **Thème sombre, accent violet** | **Paramètres** |
+| ![Bibliothèque en thème sombre](docs/images/14-theme-sombre.png) | ![Page Paramètres](docs/images/12-parametres.png) |
 
 ---
 
@@ -35,14 +37,23 @@ Le travail suit un flux Git simple : `main` (version rendue), `develop` (intégr
 
 ## Fonctionnalités
 
-- **Comptes utilisateurs** : inscription, connexion, profil modifiable. Mots de passe hachés (bcrypt), session par JWT (2 h).
+- **Comptes utilisateurs** : inscription, connexion ; nom, email et mot de passe modifiables dans les Paramètres. Mots de passe hachés (bcrypt), session par JWT (2 h).
 - **Bibliothèque de pistes** : liste paginée côté serveur, import de fichiers avec barre de progression, lecture, suppression avec confirmation. Chaque utilisateur ne voit que ses propres pistes.
+- **Export** :
+  - une piste dans son format d'origine, ou convertie **en MP3 ou en WAV directement dans le navigateur** ;
+  - une sélection de pistes, ou toute la bibliothèque, dans une **archive ZIP construite en flux par le serveur**, avec un tableau récapitulatif `bibliotheque.csv` ;
+  - une progression réelle à chaque étape.
 - **Enregistreur multipiste** (`/record`) :
   - choix de l'entrée audio (micro, carte son, interface guitare USB) et vumètre ;
   - enregistrement avec pause et reprise, en écoutant les prises précédentes ;
   - édition de chaque prise : coupe, boucle, décalage, volume, filtre, distorsion, écho, réverbération ;
   - écoute du mixage en direct, puis rendu hors ligne, encodage MP3 (192 kbit/s) et envoi vers la bibliothèque ;
   - protection contre la perte d'un enregistrement non sauvegardé (garde de navigation).
+- **Paramètres** :
+  - apparence : thème clair, sombre ou selon le système, quatre couleurs d'accent, trois tailles de texte, fond animé ;
+  - bibliothèque : pistes par page (automatique selon l'écran : 4 sur un téléphone, 6 sur un écran moyen, 10 sur un grand écran ; ou un nombre fixe), format d'export par défaut ;
+  - compte : nom, email et mot de passe, avec confirmation par le mot de passe actuel ;
+  - export de toutes ses données, et suppression définitive du compte.
 - **Interface** : Angular Material, notifications accessibles, fond animé WebGL désactivé si l'utilisateur préfère réduire les animations.
 
 ## Structure du dépôt

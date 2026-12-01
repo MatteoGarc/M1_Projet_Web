@@ -2,7 +2,7 @@
 
 Les problèmes les plus courants, classés par partie du projet. Chaque entrée part du **symptôme visible** (message d'erreur, comportement) pour arriver à la solution.
 
-**Sommaire** : [Backend](#backend) · [Frontend](#frontend) · [Enregistreur](#enregistreur) · [Tests](#tests)
+**Sommaire** : [Backend](#backend) · [Frontend](#frontend) · [Enregistreur](#enregistreur) · [Export](#export) · [Paramètres et compte](#paramètres-et-compte) · [Tests](#tests)
 
 ---
 
@@ -33,8 +33,7 @@ Les problèmes les plus courants, classés par partie du projet. Chaque entrée 
 | « … fait 31,2 Mo : la limite est de 25 Mo. » | Fichier trop lourd. | Le compresser, par exemple en MP3 à 192 kbit/s (environ 1,4 Mo par minute). |
 | Le nom du fichier s'affiche avec des caractères étranges (`MÃ©lodie.mp3`) | Défaut connu du décodage des noms de fichiers accentués (voir [`LIMITES.md`](LIMITES.md)). | Renommer le fichier sans accents avant l'import. Le titre peut, lui, contenir des accents. |
 | « ce format audio n'est pas pris en charge par votre navigateur » à la lecture | Le navigateur ne sait pas décoder ce format, par exemple de l'OGG sur une ancienne version de Safari. | Utiliser un autre navigateur, ou importer la piste en MP3. |
-| Le nom n'apparaît plus dans l'en-tête après un rechargement | Le profil n'est pas rechargé automatiquement. | Ouvrir **Profil** puis cliquer sur **Charger mon profil**. |
-| La page est lente et les ventilateurs s'emballent sur la bibliothèque | Le fond animé WebGL est rendu par le processeur (machine virtuelle, pas d'accélération graphique). | Cliquer sur **Animations du fond : activées** pour les désactiver. |
+| La page est lente et les ventilateurs s'emballent sur la bibliothèque | Le fond animé WebGL est rendu par le processeur (machine virtuelle, pas d'accélération graphique). | Cliquer sur **Animations du fond : activées**, ou décocher « Animer le fond de la bibliothèque » dans les **Paramètres**. Le choix est mémorisé. |
 
 ---
 
@@ -56,6 +55,35 @@ Les problèmes les plus courants, classés par partie du projet. Chaque entrée 
 
 ---
 
+## Export
+
+| Symptôme | Cause probable | Solution |
+|---|---|---|
+| Rien ne se télécharge après « Exporter » | Le navigateur bloque les téléchargements automatiques du site, ou demande une autorisation (Safari : « Autoriser les téléchargements sur ce site ? »). | Accepter la demande, puis vérifier le dossier Téléchargements. |
+| « Votre navigateur ne sait pas décoder ce fichier. Exportez-le dans son format d’origine. » | La conversion passe par le décodeur du navigateur, qui ne connaît pas ce format (par exemple OGG sur certaines versions de Safari). | Choisir « Format d’origine », ou convertir depuis un autre navigateur. |
+| « Mémoire insuffisante pour convertir un fichier aussi long… » | Une piste très longue est décodée entièrement en mémoire avant d’être convertie. | Exporter dans le format d’origine. |
+| La conversion d’une longue piste prend du temps | Le décodage et l’encodage se font dans le navigateur (voir [`LIMITES.md`](LIMITES.md#export)). | Patienter : la barre de progression avance. « Annuler » arrête tout. |
+| « Aucune piste à exporter (HTTP 404) » | Bibliothèque vide, ou pistes sélectionnées supprimées entre-temps (par exemple dans un autre onglet). | Cliquer sur « Actualiser », puis refaire la sélection. |
+| « Export trop volumineux (4 Go maximum)… (HTTP 413) » | L’archive dépasserait la taille maximale d’un ZIP sans ZIP64. | Exporter la bibliothèque en plusieurs sélections. |
+| « n piste(s) n’ont pas pu être exportées : fichier introuvable sur le serveur » | Le fichier audio de ces pistes a disparu du disque du serveur (effacé à la main, sauvegarde incomplète…). | Ouvrir `bibliotheque.csv` dans l’archive : ces pistes y ont le statut « fichier introuvable sur le serveur ». Les restaurer depuis une sauvegarde, ou les supprimer de la bibliothèque. |
+| Le téléchargement de l’archive échoue au milieu, derrière Nginx | Délai d’attente ou mise en tampon du proxy. | Voir la configuration `location /api/tracks/export` dans [`DEPLOIEMENT.md`](DEPLOIEMENT.md#3-configurer-le-serveur-frontal-exemple-nginx). |
+
+---
+
+## Paramètres et compte
+
+| Symptôme | Cause probable | Solution |
+|---|---|---|
+| Le thème ou les autres préférences reviennent aux valeurs par défaut | Elles sont enregistrées dans le navigateur (`localStorage`) : navigation privée stricte, données du site effacées ou bloquées, ou autre navigateur. | Autoriser les données du site. Sur un autre appareil, régler à nouveau ses préférences (voir [`LIMITES.md`](LIMITES.md#fonctionnalités)). |
+| Un bref affichage en thème clair au chargement, malgré le thème sombre | Un en-tête `Content-Security-Policy` du serveur bloque le petit script de `index.html` qui applique le thème avant le démarrage d’Angular. | Autoriser ce script dans la politique (voir [`DEPLOIEMENT.md`](DEPLOIEMENT.md#content-security-policy)). Sans lui, le thème s’applique quand même, une fraction de seconde plus tard. |
+| « Mot de passe actuel incorrect (HTTP 403) » ou « Mot de passe incorrect (HTTP 403) » | Le mot de passe de confirmation est faux. | Ressaisir le mot de passe actuel, celui utilisé pour se connecter. |
+| « Email déjà utilisé (HTTP 409) » | Un autre compte utilise déjà cette adresse. | Choisir une autre adresse. |
+| « Les deux nouveaux mots de passe ne correspondent pas. » | Faute de frappe dans la confirmation. | Ressaisir les deux champs. |
+| Après un changement de mot de passe, un autre appareil reste connecté | Les tokens déjà émis restent valables jusqu’à leur expiration, 2 heures au plus (voir [`LIMITES.md`](LIMITES.md#sécurité)). | Se déconnecter sur l’autre appareil, ou attendre l’expiration. |
+| « Compte supprimé, mais N fichier(s) audio n’ont pas pu être effacés du serveur » | Le compte est bien supprimé, mais des fichiers sont restés sur le disque du serveur. | Prévenir l’administrateur. Le journal du backend indique les fichiers concernés (`[user] Fichier audio non supprimé`). |
+
+---
+
 ## Tests
 
 | Symptôme | Cause probable | Solution |
@@ -65,6 +93,7 @@ Les problèmes les plus courants, classés par partie du projet. Chaque entrée 
 | Les tests E2E téléchargent plusieurs centaines de Mo à chaque lancement | Comportement normal : rien n'est conservé entre deux exécutions. | Réutiliser ce qui est déjà installé (exemple sous Windows ci-dessous). |
 | Les tests E2E se bloquent (dialogues qui ne se ferment pas, audio qui ne charge pas) dans une machine virtuelle | Le rendu logiciel du fond WebGL ralentit la page. | Les tests tournent déjà avec « animations réduites ». Limiter le lancement à `--browsers=chromium`. |
 | Les tests de l'enregistreur sont « skipped » sur WebKit | WebKit n'a pas de faux micro. | Comportement attendu : vérifier l'enregistreur à la main sur Safari. |
+| Sous **Windows**, deux tests échouent sur WebKit : « importer un WAV… puis lecture » (`readyState` reste à 0) et « boîte de suppression : focus… » (le focus ne revient pas sur le bouton) | Le WebKit de Playwright pour Windows ne décode pas l'audio, et ne donne pas le focus à un bouton cliqué. Ces deux échecs existent aussi sans les fonctionnalités d'export et de paramètres (vérifié le 1er décembre 2026). Pour la même raison, le test de conversion MP3 y est ignoré. | Limite de l'environnement, pas de l'application : se fier aux résultats Chromium et Firefox, ou lancer WebKit sous macOS ou Linux. |
 
 Pour réutiliser un MongoDB déjà présent dans le cache de `mongodb-memory-server` et le navigateur Edge installé, sans rien télécharger d'autre que les bibliothèques de test (Git Bash, depuis la racine du dépôt) :
 

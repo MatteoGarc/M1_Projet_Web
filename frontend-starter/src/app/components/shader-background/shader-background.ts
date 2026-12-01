@@ -1,5 +1,10 @@
 import { VISUAL_CATALOG, VisualEntry, readFavorites } from '../../shared/audio/visual-catalog';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, NgZone, signal, viewChild } from '@angular/core';
+import { PreferencesService } from '../../shared/services/preferences.service';
+import { FRAGMENT_SHADER, VERTEX_SHADER } from './shader-source';
+
+const FRAME_INTERVAL = 1000 / 30;
+const MAX_PIXELS = 2_000_000;
 import { AudioAnalysisService } from '../../shared/services/audio-analysis.service';
 import { VisualMode } from '../../shared/audio/visual-renderer';
 import { RendererSlot } from '../../shared/audio/renderer-slot';
@@ -13,11 +18,13 @@ import { REACTIVE_RENDERER } from '../../shared/audio/reactive-renderer-factory'
 export class ShaderBackgroundComponent {
   readonly audio = inject(AudioAnalysisService, { optional: true }) ?? new AudioAnalysisService();
   private readonly zone = inject(NgZone);
+  private readonly preferences = inject(PreferencesService);
+  readonly reducedMotion = signal(false);
+  /** Choix de l'utilisateur, mémorisé dans ses préférences (bouton ci-dessous ou page Paramètres). */
+  readonly enabled = computed(() => this.preferences.preferences().backgroundAnimation);
   private readonly createReactive = inject(REACTIVE_RENDERER);
   private readonly host = viewChild.required<ElementRef<HTMLDivElement>>('surface');
   readonly mode = signal<VisualMode>('reactive');
-  readonly enabled = signal(true);
-  readonly reducedMotion = signal(false);
   readonly available = signal(false);
   readonly loading = signal(false);
   readonly message = signal('');
@@ -83,6 +90,10 @@ export class ShaderBackgroundComponent {
       document.removeEventListener('fullscreenchange', this.onFullscreen);
       document.removeEventListener('keydown', this.onKey);
     });
+  }
+  toggle(): void {
+    this.preferences.update({ backgroundAnimation: !this.enabled() });
+    this.zone.runOutsideAngular(this.syncAnimation);
   }
   async selectMode(mode: VisualMode): Promise<void> {
     this.mode.set(mode); this.selection.set(0); this.time = 0; this.cycle = 0;

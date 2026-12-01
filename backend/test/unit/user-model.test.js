@@ -15,6 +15,18 @@ test("User normalizes fields, hashes the password and verifies it", async () => 
   assert.equal("password" in user.toObject(), false);
 });
 
+test("setPassword replaces the hash of an existing user without keeping the plain password", async () => {
+  const user = new User({ name: "Alice", email: "alice@example.com", password: "Test1234!" });
+  await user.validate();
+  const previousHash = user.passwordHash;
+  await user.setPassword("Nouveau-mot-de-passe");
+  assert.notEqual(user.passwordHash, previousHash);
+  assert.match(user.passwordHash, /^\$2[aby]\$/);
+  assert.equal(await user.verifyPassword("Nouveau-mot-de-passe"), true);
+  assert.equal(await user.verifyPassword("Test1234!"), false);
+  assert.equal(JSON.stringify(user.toObject()).includes("Nouveau-mot-de-passe"), false);
+});
+
 for (const [label, fields, invalid] of [
   ["missing fields", {}, ["name", "email", "passwordHash"]],
   ["short name", { name: "A", email: "a@example.com", passwordHash: "hash" }, ["name"]],

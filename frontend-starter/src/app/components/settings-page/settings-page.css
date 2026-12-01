@@ -1,0 +1,38 @@
+:host { display: block; max-width: 860px; margin: 0 auto; }
+
+.settings { display: grid; gap: 1rem; }
+.hero { margin-bottom: 0; }
+h2 { margin-top: 0; }
+.hint { margin: 0.3rem 0; color: var(--gpc-text-muted); font-size: 0.85rem; }
+
+/* Groupes de boutons radio présentés comme des « puces » cliquables. */
+.choices { margin: 1rem 0 0; padding: 0; border: 0; }
+.choices legend { margin-bottom: 0.5rem; padding: 0; font-weight: 600; }
+.choices__list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--gpc-border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.choice:hover { border-color: var(--gpc-accent); }
+.choice:has(input:checked) { color: var(--gpc-accent-text); background: var(--gpc-accent-soft); border-color: var(--gpc-accent); font-weight: 600; }
+.choice:has(input:focus-visible) { outline: 3px solid var(--gpc-focus); outline-offset: 2px; }
+.choice input { margin: 0; }
+.choice small { font-weight: 400; color: var(--gpc-text-muted); }
+.choice__icon { font-size: 1.05rem; line-height: 1; }
+.choice__swatch { width: 1rem; height: 1rem; border-radius: 50%; box-shadow: 0 0 0 2px var(--gpc-surface), 0 0 0 3px var(--gpc-border-strong); }
+
+.inline { display: flex; align-items: center; gap: 0.5rem; margin: 1.2rem 0 0; }
+.inline input { width: 1.1rem; height: 1.1rem; margin: 0; }
+
+.select { max-width: 16rem; }
+select { padding: 0.65rem; border: 1px solid var(--gpc-border-strong); border-radius: 8px; font: inherit; }
+
+.secondary { margin-top: 0.8rem; color: var(--gpc-accent-text); background: var(--gpc-accent-soft); }
+button:focus-visible { outline: 3px solid var(--gpc-focus); outline-offset: 2px; }

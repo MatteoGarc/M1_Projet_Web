@@ -1,4 +1,17 @@
-<article class="track-card" [class.is-playing]="playing()" [class.is-deleting]="deleting()" [attr.aria-labelledby]="'track-title-' + track().id">
+<article
+  class="track-card"
+  [class.is-playing]="playing()"
+  [class.is-deleting]="deleting()"
+  [class.is-selectable]="selectable()"
+  [class.is-selected]="selectable() && selected()"
+  [attr.aria-labelledby]="'track-title-' + track().id"
+>
+  @if (selectable()) {
+    <label class="track-card__select">
+      <input type="checkbox" [checked]="selected()" (change)="onSelect($event)" />
+      <span class="visually-hidden">Sélectionner {{ track().title }}</span>
+    </label>
+  }
   <div class="track-card__icon" aria-hidden="true">{{ playing() ? '♫' : '♪' }}</div>
 
   <div class="track-card__body">
@@ -31,6 +44,16 @@
       } @else {
         <span aria-hidden="true">▶</span> Lire
       }
+    </button>
+
+    <button
+      type="button"
+      class="track-card__export"
+      (click)="exportTrack.emit(track())"
+      [disabled]="deleting()"
+      [attr.aria-label]="'Exporter ' + track().title"
+    >
+      <span aria-hidden="true">⤓</span> Exporter
     </button>
 
     <!--

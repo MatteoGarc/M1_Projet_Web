@@ -9,8 +9,25 @@ import crypto from "node:crypto";
 import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
 import { parsePagination } from "./pagination.js";
+import { writeZip, zipSize, ZIP_MAX_ENTRIES, ZIP_MAX_SIZE, ZipAbortedError } from "./zip.js";
+import {
+  archiveName,
+  extensionFor,
+  manifestCsv,
+  parseTrackIds,
+  safeFileName,
+  uniqueNames,
+} from "./export.js";
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const MIN_PASSWORD_LENGTH = 8;
+
+/**
+ * Format d'email volontairement simple : « quelque chose @ domaine . extension »,
+ * sans espace. La seule vraie preuve d'une adresse est un email de
+ * confirmation, que l'application n'envoie pas (voir docs/LIMITES.md).
+ */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Les types MIME autorisés correspondent aux formats demandés dans le sujet.
 const allowed = new Set([
@@ -257,6 +274,154 @@ export function createApp({
     }
   });
 
+  /**
+   * Charge l'utilisateur connecté AVEC son hash, puis vérifie le mot de passe
+   * fourni. Les opérations sensibles du compte (mot de passe, email,
+   * suppression) exigent toutes cette confirmation : un token volé ne suffit
+   * pas à prendre le contrôle du compte.
+   *
+   * Un mot de passe faux renvoie 403 et non 401 : 401 signifie « session
+   * invalide » et déclencherait la déconnexion côté Angular.
+   *
+   * @returns l'utilisateur, ou `null` si une réponse d'erreur a déjà été envoyée.
+   */
+  async function confirmedUser(req, res, password, wrongPasswordMessage) {
+    if (typeof password !== "string" || !password) {
+      console.warn(`[user] Confirmation sans mot de passe pour ${req.auth.sub}`);
+      res.status(400).json({ message: "Mot de passe requis" });
+      return null;
+    }
+    const user = await User.findById(req.auth.sub).select("+passwordHash");
+    if (!user) {
+      console.warn(`[user] Compte introuvable : ${req.auth.sub}`);
+      res.status(404).json({ message: "Utilisateur inconnu" });
+      return null;
+    }
+    if (!(await user.verifyPassword(password))) {
+      console.warn(`[user] Mot de passe de confirmation incorrect pour ${user.id}`);
+      res.status(403).json({ message: wrongPasswordMessage });
+      return null;
+    }
+    return user;
+  }
+
+  /** Change le mot de passe après vérification du mot de passe actuel. */
+  app.put("/api/users/me/password", auth, async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = req.body || {};
+      if (typeof newPassword !== "string" || newPassword.length < MIN_PASSWORD_LENGTH) {
+        console.warn(`[user] Nouveau mot de passe refusé pour ${req.auth.sub} : trop court`);
+        return res.status(400).json({
+          message: `Le nouveau mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères`,
+        });
+      }
+
+      const user = await confirmedUser(req, res, currentPassword, "Mot de passe actuel incorrect");
+      if (!user) return;
+
+      await user.setPassword(newPassword);
+      await user.save();
+      // Les tokens déjà émis restent valables jusqu'à leur expiration (2 h) :
+      // le JWT est sans état. Voir docs/LIMITES.md.
+      console.log(`[user] Mot de passe modifié : ${user.id}`);
+      res.status(204).end();
+    } catch (error) {
+      console.error("[user] Erreur de changement de mot de passe", error);
+      next(error);
+    }
+  });
+
+  /**
+   * Change l'adresse email. Le token contient l'email (`email` dans le JWT) :
+   * un nouveau token est donc renvoyé, comme à la connexion.
+   */
+  app.put("/api/users/me/email", auth, async (req, res, next) => {
+    try {
+      const { email, password } = req.body || {};
+      const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
+      if (!EMAIL_PATTERN.test(normalized)) {
+        console.warn(`[user] Nouvel email refusé pour ${req.auth.sub} : format invalide`);
+        return res.status(400).json({ message: "Adresse email invalide" });
+      }
+
+      const user = await confirmedUser(req, res, password, "Mot de passe incorrect");
+      if (!user) return;
+
+      if (normalized !== user.email) {
+        if (await User.exists({ email: normalized, _id: { $ne: user._id } })) {
+          console.warn(`[user] Nouvel email déjà utilisé : ${normalized}`);
+          return res.status(409).json({ message: "Email déjà utilisé" });
+        }
+        user.email = normalized;
+        try {
+          await user.save();
+        } catch (error) {
+          // Deux comptes qui demandent le même email au même instant :
+          // l'index unique de MongoDB refuse le second (code 11000).
+          if (error?.code === 11000) {
+            console.warn(`[user] Email pris pendant la modification : ${normalized}`, error);
+            return res.status(409).json({ message: "Email déjà utilisé" });
+          }
+          throw error;
+        }
+        console.log(`[user] Email modifié : ${user.id}`);
+      } else {
+        console.log(`[user] Email inchangé : ${user.id}`);
+      }
+
+      res.json({ token: token(user), user: user.toPublic() });
+    } catch (error) {
+      console.error("[user] Erreur de changement d'email", error);
+      next(error);
+    }
+  });
+
+  /**
+   * Supprime définitivement le compte : ses pistes (métadonnées et fichiers),
+   * puis l'utilisateur. Le mot de passe est demandé dans le corps de la requête.
+   */
+  app.delete("/api/users/me", auth, async (req, res, next) => {
+    try {
+      const user = await confirmedUser(req, res, req.body?.password, "Mot de passe incorrect");
+      if (!user) return;
+
+      const tracks = await Track.find({ ownerId: user._id }).select("+storedName").lean();
+      // Les métadonnées d'abord : une fois supprimées, plus aucune route ne
+      // peut servir ces fichiers, même si leur effacement échoue ensuite.
+      await Track.deleteMany({ ownerId: user._id });
+      await User.deleteOne({ _id: user._id });
+      console.log(`[user] Compte supprimé : ${user.id} (${tracks.length} piste(s))`);
+
+      let failures = 0;
+      for (const track of tracks) {
+        const audioPath = path.join(UPLOADS, track.storedName);
+        try {
+          await fsPromises.unlink(audioPath);
+        } catch (error) {
+          if (error?.code === "ENOENT") {
+            console.warn(`[user] Fichier déjà absent : ${audioPath}`);
+          } else {
+            failures++;
+            console.error(`[user] Fichier audio non supprimé : ${audioPath}`, error);
+          }
+        }
+      }
+
+      if (failures > 0) {
+        // Même logique que DELETE /api/tracks/:id : l'état partiel est signalé.
+        // `accountDeleted` indique au client que le compte n'existe plus.
+        return res.status(500).json({
+          message: `Compte supprimé, mais ${failures} fichier(s) audio n'ont pas pu être effacés du serveur`,
+          accountDeleted: true,
+        });
+      }
+      res.status(204).end();
+    } catch (error) {
+      console.error("[user] Erreur de suppression du compte", error);
+      next(error);
+    }
+  });
+
   /** Retourne une page des pistes appartenant exclusivement à l'utilisateur. */
   app.get("/api/tracks", auth, async (req, res, next) => {
     try {
@@ -309,6 +474,104 @@ export function createApp({
       });
     } catch (error) {
       console.error("[tracks] Erreur de pagination", error);
+      next(error);
+    }
+  });
+
+  /**
+   * Exporte la bibliothèque (ou une sélection `?ids=a,b,c`) dans une archive
+   * ZIP envoyée en flux : dossier `pistes/` avec les fichiers d'origine, et
+   * manifeste `bibliotheque.csv`. Seules les pistes de l'utilisateur connecté
+   * sont incluses ; un identifiant d'une autre personne est simplement ignoré.
+   */
+  app.get("/api/tracks/export", auth, async (req, res, next) => {
+    try {
+      const ids = parseTrackIds(req.query);
+      if (ids === null) {
+        console.warn(`[export] Sélection invalide pour ${req.auth.sub}`);
+        return res.status(400).json({ message: "Sélection de pistes invalide" });
+      }
+
+      const filter = { ownerId: req.auth.sub, ...(ids ? { _id: { $in: ids } } : {}) };
+      // `_id` départage deux pistes créées dans la même milliseconde.
+      const tracks = await Track.find(filter).sort({ createdAt: -1, _id: -1 }).select("+storedName").lean();
+      if (tracks.length === 0) {
+        console.warn(`[export] Aucune piste à exporter pour ${req.auth.sub}`);
+        return res.status(404).json({ message: "Aucune piste à exporter" });
+      }
+
+      // Taille réelle de chaque fichier sur le disque. Un fichier manquant
+      // n'empêche pas l'export des autres : il est signalé dans le manifeste.
+      const available = [];
+      const missing = [];
+      for (const track of tracks) {
+        const audioPath = path.join(UPLOADS, track.storedName);
+        try {
+          const info = await fsPromises.stat(audioPath);
+          available.push({ track, path: audioPath, size: info.size });
+        } catch (error) {
+          if (error?.code !== "ENOENT") throw error;
+          console.error(`[export] Fichier audio absent du disque : ${audioPath}`, error);
+          missing.push(track);
+        }
+      }
+
+      const names = uniqueNames(
+        available.map(({ track }) => ({ base: safeFileName(track.title), extension: extensionFor(track) })),
+      );
+      const manifest = manifestCsv([
+        ...available.map(({ track }, index) => ({ file: `pistes/${names[index]}`, track, status: "exporté" })),
+        ...missing.map((track) => ({ file: "", track, status: "fichier introuvable sur le serveur" })),
+      ]);
+      const entries = [
+        ...available.map(({ track, path: audioPath, size }, index) => ({
+          name: `pistes/${names[index]}`,
+          date: new Date(track.createdAt),
+          size,
+          path: audioPath,
+        })),
+        { name: "bibliotheque.csv", date: new Date(), size: manifest.length, data: manifest },
+      ];
+
+      const size = zipSize(entries);
+      if (size > ZIP_MAX_SIZE || entries.length > ZIP_MAX_ENTRIES) {
+        console.warn(`[export] Archive trop volumineuse pour ${req.auth.sub} : ${size} octets`);
+        return res.status(413).json({
+          message: "Export trop volumineux (4 Go maximum) : sélectionnez moins de pistes",
+        });
+      }
+
+      const filename = archiveName();
+      console.log(
+        `[export] Envoi de ${filename} : ${available.length} piste(s), ${missing.length} manquante(s), ${size} octets, user=${req.auth.sub}`,
+      );
+      res.set({
+        "Content-Type": "application/zip",
+        "Content-Length": String(size),
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "X-Exported-Tracks": String(available.length),
+        "X-Missing-Tracks": String(missing.length),
+        "Access-Control-Expose-Headers": "Content-Disposition, X-Exported-Tracks, X-Missing-Tracks",
+        "Cache-Control": "no-store",
+      });
+
+      try {
+        await writeZip(res, entries);
+        res.end();
+        console.log(`[export] Archive envoyée : ${filename}`);
+      } catch (error) {
+        if (error instanceof ZipAbortedError) {
+          console.warn(`[export] Export interrompu par le client : ${filename}`);
+        } else {
+          // Les en-têtes sont déjà partis : on ne peut plus renvoyer une
+          // erreur JSON. On coupe la connexion pour que le navigateur sache
+          // que le téléchargement a échoué, au lieu d'un ZIP tronqué.
+          console.error(`[export] Échec pendant l'envoi de ${filename}`, error);
+          res.destroy(error);
+        }
+      }
+    } catch (error) {
+      console.error("[export] Erreur de préparation de l'export", error);
       next(error);
     }
   });

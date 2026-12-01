@@ -36,6 +36,14 @@ describe('encodeMp3', () => {
     expect(progress).toHaveBeenLastCalledWith(100);
   });
 
+  it('s’arrête avec une AbortError quand l’encodage est annulé', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      encodeMp3({ sampleRate: 44_100, channels: [sine(44_100, 0.2)] }, undefined, undefined, controller.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('accepte un son mono', async () => {
     const blob = await encodeMp3({ sampleRate: 44_100, channels: [sine(44_100, 0.2)] });
     expect(blob.size).toBeGreaterThan(0);

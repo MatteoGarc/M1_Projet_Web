@@ -7,7 +7,7 @@ Pour la présentation générale et l'équipe, voir le [`README.md`](README.md).
 
 L'application suit une architecture **client / serveur en trois couches** :
 
-1. un **client riche** Angular, qui exécute tout le traitement audio dans le navigateur ;
+1. un **client riche** Angular, qui exécute tout le traitement audio dans le navigateur (enregistrement, mixage, conversion à l'export) et applique les préférences de l'utilisateur ;
 2. une **API REST** Express, sans état, qui authentifie chaque requête par JWT ;
 3. une **persistance en deux parties** : MongoDB pour les données structurées, le disque du serveur pour les fichiers audio.
 
@@ -15,12 +15,12 @@ L'application suit une architecture **client / serveur en trois couches** :
 flowchart LR
     subgraph NAV["① Navigateur — Angular 22"]
         direction TB
-        PAGES["Pages<br/>login · register · profile<br/>tracks · record (lazy)"]
+        PAGES["Pages<br/>login · register<br/>tracks · record (lazy) · settings (lazy)"]
         GUARDS["Guards<br/>authGuard<br/>unsavedChangesGuard"]
-        SERVICES["Services<br/>AuthService · TrackService<br/>AudioInputService · NotificationService"]
-        AUDIO["Moteur audio<br/>TakeRecorder · MixPlayer<br/>take-graph · renderMix<br/>mp3-encoder (lamejs)"]
+        SERVICES["Services<br/>AuthService · TrackService · LibraryExportService<br/>PreferencesService · ScreenSizeService · DownloadService<br/>AudioInputService · NotificationService"]
+        AUDIO["Moteur audio<br/>TakeRecorder · MixPlayer<br/>take-graph · renderMix<br/>mp3 / wav-encoder · convertAudio"]
         INTER["Intercepteurs HTTP<br/>authInterceptor (+ Bearer)<br/>unauthorizedInterceptor (401)"]
-        LS[("localStorage<br/>gpc_token")]
+        LS[("localStorage<br/>gpc_token · gpc_preferences")]
         MIC(["Micro / interface audio"])
 
         PAGES --> GUARDS
@@ -37,14 +37,16 @@ flowchart LR
         direction TB
         MW["Middlewares<br/>log HTTP · CORS · express.json"]
         AUTH["Middleware auth<br/>jwt.verify"]
-        ROUTES["Routes /api<br/>health · auth · users/me · tracks"]
+        ROUTES["Routes /api<br/>health · auth · users/me (+ password, email)<br/>tracks · tracks/export"]
+        ZIP["Export ZIP<br/>export.js · zip.js<br/>écriture en flux"]
         MULTER["Multer<br/>filtre MIME · 25 Mo max<br/>nom UUID"]
-        ERR["Gestionnaire d'erreurs<br/>400 · 404 · 500"]
+        ERR["Gestionnaire d'erreurs<br/>400 · 403 · 404 · 409 · 413 · 500"]
         MODELS["Modèles Mongoose<br/>User · Track"]
 
         MW --> AUTH --> ROUTES
         ROUTES --> MULTER
         ROUTES --> MODELS
+        ROUTES --> ZIP
         ROUTES -.-> ERR
     end
 
@@ -59,6 +61,7 @@ flowchart LR
     MODELS --> MONGO
     MULTER --> DISK
     ROUTES -- "sendFile (flux audio)" --> DISK
+    ZIP -- "lecture en flux" --> DISK
 ```
 
 > Le schéma est écrit en [Mermaid](https://mermaid.js.org/) : GitHub et la plupart des IDE l'affichent directement.
@@ -67,9 +70,9 @@ flowchart LR
 
 | Repère | Bloc | Rôle |
 |---|---|---|
-| ① | **Navigateur (Angular)** | Interface, gestion de la session, et **tout le traitement audio** : capture, édition, mixage et encodage MP3. Le serveur ne reçoit que le fichier final. |
+| ① | **Navigateur (Angular)** | Interface, gestion de la session, préférences d'affichage, et **tout le traitement audio** : capture, édition, mixage, encodage MP3, et conversion MP3/WAV à l'export. Le serveur ne reçoit et n'envoie que des fichiers finis. |
 | ② | **Proxy de développement** | `ng serve` relaie `/api/*` vers `http://localhost:3000` (`proxy.conf.json`). Le frontend appelle donc des URL relatives, sans souci de CORS en développement. |
-| ③ | **API Express** | Point d'entrée unique, sans état : chaque requête privée porte son JWT. L'API valide les entrées, vérifie que la ressource appartient bien à l'utilisateur, puis lit ou écrit les données. |
+| ③ | **API Express** | Point d'entrée unique, sans état : chaque requête privée porte son JWT. L'API valide les entrées, vérifie que la ressource appartient bien à l'utilisateur, puis lit ou écrit les données. Elle construit aussi les archives ZIP d'export, en flux. |
 | ④ | **Persistance** | MongoDB conserve les utilisateurs et les **métadonnées** des pistes. Les **octets audio** restent sur le disque, sous un nom aléatoire (UUID) qui n'est jamais exposé au client. |
 | `-->` | Flèche pleine | Appel ou flux de données |
 | `-.->` | Flèche pointillée | Propagation d'une erreur (`next(error)`) |
@@ -86,28 +89,29 @@ flowchart LR
 | Route | Composant | Protection | Rôle |
 |---|---|---|---|
 | `/login`, `/register` | `LoginPageComponent`, `RegisterPageComponent` | — | Formulaires réactifs d'authentification |
-| `/profile` | `ProfilePageComponent` | `authGuard` | Lecture et modification du nom |
-| `/tracks` | `TracksPageComponent` | `authGuard` | Bibliothèque paginée, import avec progression, lecture, suppression |
+| `/profile` | — | — | Ancienne page Profil, remplacée par les Paramètres : redirige vers `/settings` |
+| `/tracks` | `TracksPageComponent` | `authGuard` | Bibliothèque paginée, import avec progression, lecture, suppression, export (une piste, une sélection ou tout en ZIP) |
 | `/record` | `RecorderPageComponent` (**chargé à la demande**) | `authGuard` + `unsavedChangesGuard` | Enregistreur multipiste. L'encodeur MP3 n'est téléchargé que si l'utilisateur ouvre cette page. |
+| `/settings` | `SettingsPageComponent` (**chargé à la demande**) | `authGuard` | Apparence, préférences de la bibliothèque, compte (nom, email, mot de passe), export de toutes les données, suppression du compte |
 
-Composants réutilisables : `TrackCardComponent` (une piste et son lecteur), `TakeEditorComponent` (réglages d'une prise, composant de présentation pur), `WaveformComponent` (forme d'onde), `ConfirmDialogComponent` (dialogue Material), `ShaderBackgroundComponent` (fond animé).
+Composants réutilisables : `TrackCardComponent` (une piste, ses actions et sa case de sélection), `TakeEditorComponent` (réglages d'une prise, composant de présentation pur), `WaveformComponent` (forme d'onde), `ConfirmDialogComponent` (dialogue Material), `ExportDialogComponent` (export d'une piste), `LibraryExportStatusComponent` (progression d'une archive ZIP), `AccountSettingsComponent` et `DeleteAccountComponent` (sections du compte), `FormStatusComponent` (message de résultat d'un formulaire), `ShaderBackgroundComponent` (fond animé).
 
 ### Couche « shared »
 
 | Dossier | Contenu | Rôle |
 |---|---|---|
-| `services/` | `AuthService`, `TrackService`, `AudioInputService`, `NotificationService` | Seuls points d'accès à `HttpClient`, au micro et aux notifications : les composants n'appellent jamais l'API directement. |
+| `services/` | `AuthService`, `TrackService`, `LibraryExportService`, `PreferencesService`, `ScreenSizeService`, `DownloadService`, `AudioInputService`, `NotificationService` | Seuls points d'accès à `HttpClient`, au `localStorage`, à la taille de l'écran, aux téléchargements, au micro et aux notifications : les composants n'appellent jamais l'API directement. |
 | `interceptors/` | `authInterceptor`, `unauthorizedInterceptor` | Ajoute `Authorization: Bearer <token>` à chaque requête. Sur une réponse 401 (hors `/api/auth/*`), déconnecte l'utilisateur et le renvoie vers `/login`. |
 | `guards/` | `authGuard`, `unsavedChangesGuard` | Bloque les pages privées sans token. Demande une confirmation avant de quitter un enregistrement non sauvegardé. |
 | `audio/` | voir ci-dessous | Moteur audio, sans dépendance à Angular hormis les Signals |
-| `models/`, `validators/`, `pipes/`, `utils/` | Types, validation des fichiers (format, 25 Mo), affichage des tailles, messages d'erreur HTTP, état d'upload | Logique pure, testée isolément |
+| `models/`, `validators/`, `pipes/`, `utils/` | Types et états (upload, export, formulaires, préférences), validation des fichiers (format, 25 Mo), affichage des tailles, messages d'erreur HTTP, progression des transferts, formats audio et noms de fichiers sûrs | Logique pure, testée isolément |
 | `testing/` | `fake-media-recorder`, `fake-web-audio` | Doublures de test pour les API navigateur absentes de jsdom |
 
-**Gestion d'état** : pas de store global. L'état vit dans des **Signals** (`currentUser`, `token`, `isAuthenticated` calculé). Le JWT est conservé dans `localStorage` pour survivre à un rechargement de la page.
+**Gestion d'état** : pas de store global. L'état vit dans des **Signals** (`currentUser`, `token`, `isAuthenticated` calculé, `preferences`, état de l'export ZIP). Le JWT et les préférences sont conservés dans `localStorage` pour survivre à un rechargement de la page. Au démarrage, `AppComponent` recharge le profil (`restoreProfile()`), sans écraser un profil plus récent arrivé entre-temps.
 
 **Upload avec progression** : `provideHttpClient(withXhr())` remet le backend XMLHttpRequest, car `fetch` (utilisé par défaut depuis Angular 22) ne sait pas signaler la progression d'un envoi.
 
-**Lecture audio authentifiée** : une balise `<audio src>` ne peut pas envoyer d'en-tête `Authorization`. `TrackService.audio()` télécharge donc la piste en `Blob` via `HttpClient`, puis le composant la lit à partir d'une URL d'objet locale.
+**Lecture et téléchargement authentifiés** : une balise `<audio src>` ou `<a href>` ne peut pas envoyer d'en-tête `Authorization`. `TrackService.audio()`, `download()` et `exportArchive()` téléchargent donc le fichier en `Blob` via `HttpClient`, avec la progression du téléchargement pour les exports. Le fichier est ensuite lu à partir d'une URL d'objet locale, ou proposé à l'enregistrement par `DownloadService` (lien `<a download>` temporaire).
 
 ### Moteur audio de l'enregistreur (`shared/audio/`)
 
@@ -131,12 +135,61 @@ flowchart LR
 | `render-mix.ts` | Mixage hors ligne (`OfflineAudioContext`), aussi rapide que possible et sans haut-parleur. |
 | `mp3-encoder.ts` | Encodage MP3 avec lamejs, découpé en tranches (`setTimeout(0)`) pour garder l'interface réactive et faire avancer la barre de progression. |
 | `waveform-peaks.ts` | Réduit un son à quelques centaines de pics pour dessiner la forme d'onde. |
+| `wav-encoder.ts` | Encodage WAV 16 bits (RIFF/WAVE), lui aussi découpé en tranches. |
+| `convert-audio.ts` | Conversion d'un fichier existant en MP3 ou en WAV : décodage (`OfflineAudioContext`, 44,1 kHz), puis l'un des deux encodeurs. Utilisée par l'export. |
+| `audio-converter.ts` | Jeton d'injection `AUDIO_CONVERTER` : il charge `convert-audio.ts` (et lamejs) **à la demande**, et se remplace facilement dans les tests. |
 
 Tout l'audio reste dans le navigateur jusqu'à la sauvegarde. Le MP3 produit passe par **la même route** que l'import manuel (`POST /api/tracks`), si bien que l'enregistreur n'a demandé aucune modification du backend.
 
+### Export
+
+```mermaid
+flowchart LR
+    subgraph UNE["Une piste — ExportDialogComponent"]
+        direction LR
+        DL["TrackService.download()<br/>GET /api/tracks/:id/audio<br/>progression"] --> CHOIX{"Format ?"}
+        CHOIX -->|origine| SAVE1["DownloadService.save()"]
+        CHOIX -->|MP3 / WAV| CONV["AUDIO_CONVERTER<br/>décodage → encodage<br/>(chargé à la demande)"] --> SAVE1
+    end
+    subgraph PLUSIEURS["Sélection ou tout — LibraryExportService"]
+        direction LR
+        REQ["TrackService.exportArchive(ids?)<br/>GET /api/tracks/export?ids=…"] --> SRV["Serveur : archive ZIP<br/>construite en flux"] --> SAVE2["DownloadService.save()<br/>nom lu dans Content-Disposition"]
+    end
+```
+
+- **Une piste** : la boîte de dialogue télécharge le fichier d'origine, le convertit si besoin dans le navigateur, puis le propose à l'enregistrement. Un `AbortController` interrompt la conversion si l'utilisateur annule.
+- **Plusieurs pistes** : l'archive est construite **par le serveur**, qui a déjà les fichiers sur son disque. `LibraryExportService` est un service racine : l'export continue si l'utilisateur change de page, et la bibliothèque comme les Paramètres affichent le même état (`LibraryExportStatusComponent`).
+- La sélection de pistes (un `Set` d'identifiants dans un Signal) est conservée d'une page à l'autre de la bibliothèque.
+
+### Thèmes et préférences
+
+`PreferencesService` lit et enregistre les préférences dans `localStorage` (clé `gpc_preferences`). Une valeur inconnue ou corrompue est remplacée par sa valeur par défaut. Il applique l'apparence par **trois attributs sur `<html>`** :
+
+| Attribut | Valeurs | Effet |
+|---|---|---|
+| `data-theme` | `light`, `dark` | Le mode « selon le système » est résolu par `matchMedia('(prefers-color-scheme: dark)')`, et suivi en direct. |
+| `data-accent` | `green`, `blue`, `violet`, `copper` | Couleur principale |
+| `data-text-size` | `normal`, `large`, `larger` | Taille de base du texte (100 %, 112,5 %, 125 %) : toute l'interface est en `rem` |
+
+Toutes les couleurs des feuilles de style sont des **variables CSS** (`--gpc-bg`, `--gpc-surface`, `--gpc-text`, `--gpc-accent`…), définies dans `src/styles.css` et redéfinies selon ces attributs. Les teintes dérivées de l'accent sont calculées par `color-mix()` : une seule couleur suffit pour définir un accent, en thème clair comme sombre. Les composants Angular Material (dialogues, barres de progression) reçoivent les mêmes jetons, et la forme d'onde lit les siens sur le `<canvas>`.
+
+Pour éviter un « flash » de thème clair au chargement, un court script dans `src/index.html` pose ces attributs **avant** le démarrage d'Angular. Les autres préférences (pistes par page, format d'export, fond animé) sont lues par les composants concernés.
+
+### Pagination adaptée à l'écran
+
+Par défaut, la préférence « pistes par page » vaut `auto`. `ScreenSizeService` classe l'écran en trois tailles grâce à deux requêtes `matchMedia`, qui ne préviennent qu'au franchissement d'un seuil, contrairement à l'événement `resize` :
+
+| Taille | Requête | Pistes par page (`AUTO_TRACKS_PER_PAGE`) |
+|---|---|---|
+| `small` | `(max-width: 720px)`, même seuil que la mise en page sur une colonne | 4 |
+| `medium` | ni l'une ni l'autre | 6 |
+| `large` | `(min-width: 1440px)` | 10 |
+
+Sur ordinateur, la bibliothèque affiche deux colonnes : des nombres pairs remplissent chaque ligne. `TracksPageComponent` calcule la taille de page (`resolveTracksPerPage(préférence, taille d'écran)`). Un `effect()` recharge la liste quand cette taille change : téléphone tourné, fenêtre redimensionnée ou préférence modifiée. La page est alors recalculée pour que **la première piste affichée reste visible** : `page = ⌊(page − 1) × ancienne taille ÷ nouvelle taille⌋ + 1`. La pagination reste faite par le serveur (`?page=…&limit=…`), qui plafonne toujours `limit` à 20.
+
 ### Fond animé WebGL
 
-`ShaderBackgroundComponent` dessine un fragment shader GLSL sur un `<canvas>`, **hors de la zone Angular** (`runOutsideAngular`) pour ne pas déclencher de détection de changements à chaque image. Le rendu est limité à 30 images par seconde et à 2 millions de pixels. L'animation est mise en pause quand l'onglet est masqué, et elle est désactivée si l'utilisateur a demandé à réduire les animations (`prefers-reduced-motion`) ou si le contexte WebGL est perdu.
+`ShaderBackgroundComponent` dessine un fragment shader GLSL sur un `<canvas>`, **hors de la zone Angular** (`runOutsideAngular`) pour ne pas déclencher de détection de changements à chaque image. Le rendu est limité à 30 images par seconde et à 2 millions de pixels. L'animation est mise en pause quand l'onglet est masqué, et elle est désactivée si l'utilisateur a demandé à réduire les animations (`prefers-reduced-motion`) ou si le contexte WebGL est perdu. Le choix « animé ou non » est une préférence enregistrée (`PreferencesService`), modifiable depuis la bibliothèque ou les Paramètres.
 
 ---
 
@@ -149,9 +202,11 @@ Tout l'audio reste dans le navigateur jusqu'à la sauvegarde. Le MP3 produit pas
 | `src/server.js` | Point d'entrée : appelle `startServer()` et sort avec le code 1 en cas d'échec. |
 | `src/startup.js` | Se connecte à MongoDB **avant** d'ouvrir le port, crée le compte de démonstration s'il est absent, puis démarre l'écoute. Les options (URI, port) sont injectables pour les tests. |
 | `src/app.js` | `createApp()` construit l'application Express **sans ouvrir de port ni de connexion**. Elle est donc testable directement. |
-| `src/models/User.js` | Schéma utilisateur. Le mot de passe est un champ virtuel, haché par bcrypt dans un hook `pre('validate')`. `passwordHash` est en `select: false`. |
+| `src/models/User.js` | Schéma utilisateur. Le mot de passe est un champ virtuel, haché par bcrypt dans un hook `pre('validate')` ; `setPassword()` hache un nouveau mot de passe. `passwordHash` est en `select: false`. |
 | `src/models/Track.js` | Métadonnées d'une piste (`ownerId`, titre, nom d'origine, type MIME, taille). `storedName` est masqué. Un index `{ownerId, createdAt}` sert la liste triée. |
 | `src/pagination.js` | Validation stricte de `page` et `limit` (entiers sûrs, normalisation, plafond à 20), effectuée avant toute requête MongoDB. |
+| `src/export.js` | Préparation de l'export : validation de `?ids=`, noms de fichiers sûrs et uniques, extension, manifeste CSV (protégé contre l'injection de formules). Fonctions pures. |
+| `src/zip.js` | Écriture d'une archive ZIP **en flux**, sans dépendance : fichiers rangés sans compression (les formats audio sont déjà compressés), taille exacte calculable à l'avance, CRC-32 par `zlib.crc32`, respect de la contre-pression, arrêt propre si le client ferme la connexion. |
 
 ### Chaîne de traitement d'une requête
 
@@ -159,6 +214,17 @@ Tout l'audio reste dans le navigateur jusqu'à la sauvegarde. Le MP3 produit pas
 requête → journal HTTP → CORS → express.json → [auth JWT] → [multer] → route → réponse
                                                                           ↘ erreur → gestionnaire central (400 / 404 / 500)
 ```
+
+### Export d'une archive ZIP
+
+`GET /api/tracks/export` ne charge jamais l'archive en mémoire :
+
+1. les pistes demandées sont lues dans MongoDB (filtrées sur `ownerId`), puis la taille de chaque fichier sur le disque ;
+2. la **taille exacte** de l'archive est calculée (`zipSize`) et envoyée dans `Content-Length` : le navigateur affiche une vraie progression ;
+3. chaque fichier est lu une première fois pour calculer son CRC-32, puis une seconde fois pour être envoyé ; la seconde lecture profite du cache disque du système ;
+4. le répertoire central et le manifeste `bibliotheque.csv` terminent l'archive.
+
+Un fichier absent du disque est sauté et signalé (manifeste, en-tête `X-Missing-Tracks`). Une erreur pendant l'envoi coupe la connexion, pour que le client ne reçoive pas une archive tronquée qu'il croirait valide.
 
 ### Modèle de données
 
@@ -188,7 +254,10 @@ erDiagram
 
 - **Mots de passe** hachés avec bcrypt (coût 10), jamais renvoyés ni journalisés.
 - **JWT** signé (`sub`, `email`), valable 2 h, vérifié sur chaque route privée.
-- **Isolation des données** : chaque requête sur une piste filtre sur `ownerId = req.auth.sub`. La piste d'un autre utilisateur répond 404, sans révéler qu'elle existe.
+- **Isolation des données** : chaque requête sur une piste filtre sur `ownerId = req.auth.sub`. La piste d'un autre utilisateur répond 404, sans révéler qu'elle existe ; dans un export, son identifiant est simplement ignoré.
+- **Opérations sensibles du compte** (mot de passe, email, suppression) : le mot de passe actuel est exigé. Une erreur répond `403`, et non `401` qui fermerait la session côté client.
+- **Suppression du compte** : les métadonnées sont effacées avant les fichiers, si bien qu'aucune route ne peut plus servir ces fichiers, même si leur effacement échoue ensuite.
+- **Exports** : noms de fichiers assainis (pas de chemin, pas de nom réservé Windows), cellules CSV commençant par `=`, `+`, `-` ou `@` neutralisées pour les tableurs.
 - **Uploads** : liste blanche de types MIME, taille limitée à 25 Mo, nom de stockage aléatoire (aucune traversée de chemin possible). Le fichier est supprimé si l'écriture dans MongoDB échoue.
 - **Journaux** : aucun token ni mot de passe dans les logs.
 
@@ -210,7 +279,7 @@ flowchart TB
     E2E["Bout en bout — Playwright<br/>Chromium · Firefox · WebKit<br/>vrai backend + MongoDB en mémoire<br/>faux micro"]
     INT["Intégration backend — node:test<br/>HTTP réel + mongodb-memory-server"]
     UNIT_F["Unitaires frontend — Vitest + jsdom<br/>HttpTestingController · fausses Web Audio / MediaRecorder"]
-    UNIT_B["Unitaires backend — node:test<br/>modèles · pagination · configuration"]
+    UNIT_B["Unitaires backend — node:test<br/>modèles · pagination · export · ZIP · configuration"]
     E2E --- INT --- UNIT_F --- UNIT_B
 ```
 
@@ -234,4 +303,8 @@ Le lanceur `e2e/run-e2e.mjs` fait un relevé de l'état de la machine, installe 
 | API sans état (JWT) | Pas de session serveur à gérer. Le frontend et l'API peuvent être déployés séparément. |
 | `createApp()` séparé de `startServer()` | Permet de tester l'application Express sans réseau ni base réelle. |
 | Page `/record` chargée à la demande | L'encodeur MP3 et le moteur audio ne pèsent pas sur le chargement initial de l'application. |
-| Signals plutôt qu'un store | L'état partagé de l'application est réduit (utilisateur et token) : un store global n'apporterait que de la complexité. |
+| Signals plutôt qu'un store | L'état partagé de l'application est réduit (utilisateur, token, préférences, export en cours) : un store global n'apporterait que de la complexité. |
+| Archive ZIP construite par le serveur, conversion faite par le navigateur | Le serveur a déjà tous les fichiers : il les assemble en flux, sans les renvoyer un par un au navigateur. La conversion, elle, demande du calcul : elle reste chez le client, comme le reste du traitement audio. |
+| ZIP écrit « à la main » plutôt qu'avec une bibliothèque | Une centaine de lignes testées suffisent pour le cas utile (fichiers déjà compressés, sans ZIP64), sans dépendance de plus à maintenir et à auditer. |
+| Préférences dans `localStorage` | Application immédiate, y compris sur les pages publiques, sans requête ni changement de schéma. Contrepartie : elles ne suivent pas le compte d'un appareil à l'autre (voir [`docs/LIMITES.md`](docs/LIMITES.md)). |
+| Thèmes par variables CSS | Un seul jeu de feuilles de style pour tous les thèmes et accents. Un nouveau thème ne demande que de nouvelles valeurs, sans toucher aux composants. |

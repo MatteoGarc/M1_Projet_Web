@@ -113,4 +113,32 @@ describe('TrackService', () => {
     expect(types).toContain(HttpEventType.UploadProgress);
     expect(types.at(-1)).toBe(HttpEventType.Response);
   });
+
+  it('download() : même fichier que audio(), avec la progression du téléchargement', () => {
+    const types: HttpEventType[] = [];
+    service.download('abc/123').subscribe((event) => types.push(event.type));
+
+    const req = http.expectOne('/api/tracks/abc%2F123/audio');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    expect(req.request.reportDownloadProgress).toBe(true);
+    req.event({ type: HttpEventType.DownloadProgress, loaded: 10, total: 20 });
+    req.flush(new Blob(['son']));
+
+    expect(types).toEqual([HttpEventType.Sent, HttpEventType.DownloadProgress, HttpEventType.Response]);
+  });
+
+  it('exportArchive() : GET /api/tracks/export, avec ?ids=… seulement pour une sélection', () => {
+    service.exportArchive().subscribe();
+    const all = http.expectOne('/api/tracks/export');
+    expect(all.request.params.keys()).toEqual([]);
+    expect(all.request.responseType).toBe('blob');
+    expect(all.request.reportDownloadProgress).toBe(true);
+    all.flush(new Blob(['PK']));
+
+    service.exportArchive(['t1', 't2']).subscribe();
+    const selection = http.expectOne((r) => r.url === '/api/tracks/export');
+    expect(selection.request.params.get('ids')).toBe('t1,t2');
+    selection.flush(new Blob(['PK']));
+  });
 });

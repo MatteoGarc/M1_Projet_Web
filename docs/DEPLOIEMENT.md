@@ -138,6 +138,15 @@ server {
     # Uploads jusqu'à 25 Mo (la valeur par défaut de Nginx, 1 Mo, bloquerait les uploads)
     client_max_body_size 26m;
 
+    # Export ZIP de la bibliothèque : envoyé en flux, parfois volumineux.
+    # Sans mise en tampon, l'archive part vers le navigateur au fil de l'eau.
+    location /api/tracks/export {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
     location /api/ {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
@@ -159,6 +168,12 @@ server {
 ```
 
 Les deux points faciles à oublier sont **`client_max_body_size`**, sans lequel les uploads de plus de 1 Mo échouent avec un `413`, et le **`try_files … /index.html`**, sans lequel un rechargement de `/tracks` donne un `404`.
+
+Le bloc `location /api/tracks/export` est facultatif, mais recommandé : par défaut, Nginx met en tampon la réponse du backend, jusqu'à 1 Go sur le disque, avant de la transmettre. Pour une grosse archive, le téléchargement ne démarrerait qu'avec du retard.
+
+### Content-Security-Policy
+
+Si vous ajoutez un en-tête `Content-Security-Policy`, sachez que `src/index.html` contient un **petit script en ligne**. Il applique le thème enregistré avant le démarrage d'Angular, pour éviter un « flash » de thème clair. Autorisez-le par son empreinte (`script-src 'self' 'sha256-…'`, l'empreinte exacte étant indiquée par la console du navigateur lors du premier blocage), plutôt que par `'unsafe-inline'`. S'il est bloqué, l'application fonctionne quand même : le thème s'applique simplement une fraction de seconde plus tard.
 
 ### 4. Sauvegardes
 

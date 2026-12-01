@@ -81,11 +81,46 @@ describe('TrackCardComponent', () => {
     expect(deleteButton().disabled).toBe(false);
   });
 
-  it('suppression en cours : les deux boutons sont désactivés (anti double clic)', () => {
+  it('suppression en cours : les boutons sont désactivés (anti double clic)', () => {
     render({ deleting: true });
     expect(playButton().disabled).toBe(true);
     expect(deleteButton().disabled).toBe(true);
+    expect(exportButton().disabled).toBe(true);
     expect(deleteButton().getAttribute('aria-busy')).toBe('true');
     expect(deleteButton().getAttribute('aria-label')).toBe('Suppression en cours de Blues en La');
+  });
+
+  // -------------------------------------------------------------------
+  // Export et sélection
+  // -------------------------------------------------------------------
+  const exportButton = () => el().querySelector<HTMLButtonElement>('.track-card__export') as HTMLButtonElement;
+  const checkbox = () => el().querySelector<HTMLInputElement>('input[type="checkbox"]');
+
+  it('« Exporter » émet exportTrack avec la piste, et son nom accessible cite le titre', () => {
+    render();
+    const exported: Track[] = [];
+    fixture.componentInstance.exportTrack.subscribe((value) => exported.push(value));
+    expect(exportButton().getAttribute('aria-label')).toBe('Exporter Blues en La');
+    exportButton().click();
+    expect(exported).toEqual([track]);
+  });
+
+  it('la case de sélection n’apparaît qu’en mode sélection et émet son nouvel état', () => {
+    render();
+    expect(checkbox()).toBeNull();
+
+    fixture.componentRef.setInput('selectable', true);
+    fixture.detectChanges();
+    const changes: boolean[] = [];
+    fixture.componentInstance.selectedChange.subscribe((value) => changes.push(value));
+    expect(el().querySelector('label')?.textContent).toContain('Sélectionner Blues en La');
+
+    checkbox()?.click();
+    expect(changes).toEqual([true]);
+
+    fixture.componentRef.setInput('selected', true);
+    fixture.detectChanges();
+    expect(checkbox()?.checked).toBe(true);
+    expect(el().querySelector('article')?.classList).toContain('is-selected');
   });
 });

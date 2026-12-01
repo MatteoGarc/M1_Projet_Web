@@ -1,0 +1,21 @@
+:host { display: block; }
+
+.export-status { margin: 0.8rem 0 0; }
+.export-status mat-progress-bar { border-radius: 4px; }
+.export-status p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 1rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  color: var(--gpc-text);
+}
+.export-status small { margin-left: 0.35em; color: var(--gpc-text-muted); }
+
+.message { margin: 0.8rem 0 0; padding: 0.65rem 0.8rem; border-radius: 8px; font-size: 0.9rem; }
+.message--error { color: var(--gpc-danger-text); background: var(--gpc-danger-soft); border: 1px solid var(--gpc-danger-border); }
+
+.link { padding: 0 0.3rem; color: inherit; text-decoration: underline; background: none; }
+.link:focus-visible { outline: 3px solid var(--gpc-focus); outline-offset: 2px; }
