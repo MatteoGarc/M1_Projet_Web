@@ -133,10 +133,15 @@
             <span class="eyebrow">EN COURS DE LECTURE</span>
             <b>{{ currentTrack()?.title }}</b>
           </p>
-          <audio [src]="url" controls autoplay (error)="onAudioError($event)" (play)="onAudioPlay()">
-            Votre navigateur ne sait pas lire l’élément audio.
-          </audio>
+
         </div>
+      }
+      <audio #libraryAudio [hidden]="!audioUrl()" [attr.src]="audioUrl()" controls autoplay
+        (error)="onAudioError($event)" (play)="onAudioPlay(); activateAnalysis()" (seeking)="analysis.reset()">
+        Votre navigateur ne prend pas en charge l'audio.
+      </audio>
+      @if (analysis.error(); as message) {
+        <p role="status">{{ message }} <button type="button" (click)="activateAnalysis()">Activer l'analyse</button></p>
       }
       @if (audioError(); as message) {
         <p class="message message--error" role="alert">{{ message }}</p>
