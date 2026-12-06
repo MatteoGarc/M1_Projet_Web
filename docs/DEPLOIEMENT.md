@@ -193,6 +193,7 @@ Ce que fait le script :
 
 - il vérifie que le domaine pointe vers une adresse, et affiche laquelle ;
 - il ajoute 2 Go de swap si la VM a moins de 2 Go de mémoire, sinon la compilation d'Angular échoue ;
+- il règle SSH pour que les robots qui balaient le port 22 ne fassent plus refuser vos connexions ;
 - il installe Node.js 24 et [Caddy](https://caddyserver.com/), un serveur web qui obtient et renouvelle seul le certificat HTTPS ;
 - il crée `backend/.env` (droits `600`) avec un `JWT_SECRET` aléatoire, et remplace le secret d'exemple s'il le trouve dans un `.env` existant ;
 - il installe les dépendances (`npm ci --omit=dev` pour le backend), compile le frontend et copie le build dans `/srv/gpc/browser/`. Ainsi, une compilation ratée lors d'une mise à jour ne casse pas le site en ligne ;
@@ -228,6 +229,7 @@ sudo bash deploy/install.sh        # le domaine est mémorisé
 | *Out of capacity* à la création de la VM | Plus de VM ARM gratuite disponible dans la région | Réessayer plus tard ou dans un autre *availability domain*, ou utiliser une `E2.1.Micro` |
 | `ssh` ne répond pas | Mauvaise adresse IP, ou clé SSH différente de celle collée | Vérifier l'IP sur la page de la VM. `ssh -i ~/.ssh/id_ed25519 ubuntu@<IP>` |
 | `Permission denied (publickey,gssapi-keyex,gssapi-with-mic)` avec l'utilisateur `ubuntu`, alors que `opc@<IP>` fonctionne | La VM tourne sous **Oracle Linux**, l'image par défaut | Il faut une nouvelle VM : *Replace boot volume* refuse de changer de système. Créez d'abord la VM Ubuntu, dans le même réseau et le même sous-réseau public (le quota ARM gratuit permet deux VM de 2 cœurs et 12 Go) : ainsi, pas de risque de *Out of capacity*. Mettez à jour l'IP dans DuckDNS et Atlas, puis supprimez l'ancienne VM (**Terminate**, avec *Permanently delete the attached boot volume*). |
+| `kex_exchange_identification: Connection reset` ou `Connection closed by … port 22`, une fois sur deux | Des robots d'Internet saturent le SSH de la VM : au-delà de 10 connexions non authentifiées, `sshd` refuse des connexions au hasard (`journalctl -u ssh` : *MaxStartups throttling*) | Réessayer quelques fois : le script règle ensuite `sshd` pour libérer vite les robots. Pour les écarter complètement, limitez la règle SSH (port 22) de la liste de sécurité à votre adresse IP (`x.x.x.x/32`) au lieu de `0.0.0.0/0` |
 | « L'API ne répond pas » à la fin du script | L'IP de la VM n'est pas autorisée dans Atlas, ou la chaîne de connexion est fausse | Ajouter l'IP dans **Network Access**, ou corriger `MONGODB_URI` dans `backend/.env`, puis relancer le script |
 | « https://… ne répond pas encore » | Ports 80 et 443 fermés dans la liste de sécurité, ou domaine DuckDNS qui ne pointe pas vers la VM | Revoir l'[étape 3](#3-ouvrir-les-ports-80-et-443-chez-oracle) et l'IP saisie sur DuckDNS, puis `sudo systemctl restart caddy` |
 | `Killed` ou `heap out of memory` pendant la compilation | Mémoire insuffisante (`E2.1.Micro`) | Vérifier que le swap est actif (`swapon --show`), puis relancer le script |

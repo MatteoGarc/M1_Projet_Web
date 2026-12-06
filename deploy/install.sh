@@ -101,6 +101,31 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q >/dev/null
 apt-get install -y -q ca-certificates curl git gnupg rsync >/dev/null
 
+# --- 2 bis. SSH ----------------------------------------------------------------
+
+step "SSH : résistance aux robots"
+# Dès sa création, toute VM publique est balayée par des robots sur le port 22.
+# Avec les réglages par défaut, sshd refuse alors une partie des vraies
+# connexions (« Connection reset », MaxStartups) : on libère vite les robots.
+SSHD_DROPIN=/etc/ssh/sshd_config.d/10-gpc.conf
+if [[ -d /etc/ssh/sshd_config.d ]] && command -v sshd >/dev/null 2>&1; then
+  cat > "$SSHD_DROPIN" <<'EOF'
+# Installé par deploy/install.sh. Robots qui balaient le port 22 : libérer vite
+# les connexions non authentifiées, pour ne pas refuser les vraies (MaxStartups).
+LoginGraceTime 20
+MaxStartups 30:30:150
+PerSourceMaxStartups 5
+MaxAuthTries 3
+EOF
+  if sshd -t 2>/dev/null; then
+    systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+    info "sshd : connexions non authentifiées limitées à 20 s, 5 par adresse."
+  else
+    rm -f "$SSHD_DROPIN"
+    warn "Réglage SSH refusé par sshd -t : configuration SSH laissée telle quelle."
+  fi
+fi
+
 # --- 3. Node.js ----------------------------------------------------------------
 
 step "Node.js"
