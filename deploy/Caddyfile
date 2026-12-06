@@ -1,0 +1,24 @@
+# Modèle de configuration Caddy. deploy/install.sh remplace les __VALEURS__
+# et copie le résultat dans /etc/caddy/Caddyfile : modifiez ce fichier-ci,
+# pas la copie, puis relancez le script.
+#
+# Caddy obtient et renouvelle seul le certificat HTTPS (Let's Encrypt), sans
+# lequel le navigateur refuse l'accès au micro, et redirige HTTP vers HTTPS.
+# Tout le reste est fait par Node.js : l'API et le site Angular (FRONTEND_DIR),
+# sur la même adresse, donc sans CORS.
+
+__DOMAIN__ {
+	# Compresse le HTML, le JavaScript et le JSON (le build fait plusieurs Mo).
+	# L'audio et les archives ZIP, déjà compressés, ne sont pas concernés.
+	encode zstd gzip
+
+	# Le backend accepte des fichiers de 25 Mio : marge pour l'enveloppe multipart.
+	request_body {
+		max_size 26MiB
+	}
+
+	reverse_proxy 127.0.0.1:__API_PORT__ {
+		# Export ZIP : transmis au navigateur au fil de l'eau, sans tampon.
+		flush_interval -1
+	}
+}
