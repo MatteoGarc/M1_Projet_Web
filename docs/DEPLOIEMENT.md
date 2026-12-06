@@ -137,11 +137,15 @@ Créez un cluster gratuit en suivant l'[option B](#option-b--mongodb-atlas-cloud
    | *Name* | `gpc` |
    | *Image* | **Change image → Ubuntu → Canonical Ubuntu 24.04**. La version ARM (aarch64) est choisie automatiquement avec une forme Ampere. |
    | *Shape* | **Change shape → Virtual machine → Ampere → `VM.Standard.A1.Flex`**, 2 OCPU et 12 Go de mémoire. Vérifiez la mention *Always Free-eligible*. |
-   | *Networking* | Nouveau réseau (*virtual cloud network*) et nouveau sous-réseau **public**, avec **attribution automatique d'une adresse IPv4 publique** |
-   | *Add SSH keys* | **Paste public keys** : collez le contenu de `~/.ssh/id_ed25519.pub` |
+   | *Networking* | **Create new virtual cloud network** et **Create new public subnet** (surtout pas *private*). Cochez **Automatically assign public IPv4 address** si la console le permet. Si elle répond *Select a public subnet to assign a public IPv4 address*, laissez la case décochée : l'adresse s'ajoute après la création (étape 5). |
+   | *Add SSH keys* | **Paste public keys** : collez le contenu de `~/.ssh/id_ed25519.pub` (le fichier **`.pub`**, jamais la clé privée) |
    | *Boot volume* | Valeur par défaut. L'offre gratuite couvre 200 Go de disque au total. |
 
-4. **Create**. Quand la VM est en état *Running*, notez son **adresse IP publique**, affichée sur sa page.
+4. **Create**, puis attendez l'état *Running*.
+5. Si la page de la VM n'affiche pas de **Public IP address**, ajoutez-en une : onglet **Networking** (ou **Attached VNICs**) → VNIC principale → **IP administration** (ou **IPv4 Addresses**) → menu **⋮** de l'adresse privée → **Edit** → *Public IP type* : **Ephemeral public IP** → **Update**.
+
+   Autre solution : créez d'abord le réseau avec **☰ → Networking → Virtual cloud networks → Start VCN Wizard → Create VCN with Internet Connectivity**, puis, dans le formulaire de la VM, choisissez ce réseau existant et son sous-réseau **public subnet-…** : la case d'adresse publique est alors disponible.
+6. Notez l'**adresse IP publique** de la VM. Elle sert pour SSH, DuckDNS et MongoDB Atlas.
 
 ### 3. Ouvrir les ports 80 et 443 chez Oracle
 
