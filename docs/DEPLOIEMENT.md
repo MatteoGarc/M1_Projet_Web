@@ -355,7 +355,11 @@ Le [`Dockerfile`](../Dockerfile) à la racine construit une image unique : il co
 
 ```bash
 docker build -t gpc .
-docker run -d --name gpc -p 3000:3000   -e MONGODB_URI="mongodb+srv://…"   -e JWT_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))")"   -v gpc-uploads:/data/uploads   gpc
+docker run -d --name gpc -p 3000:3000 \
+  -e MONGODB_URI="mongodb+srv://…" \
+  -e JWT_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))")" \
+  -v gpc-uploads:/data/uploads \
+  gpc
 ```
 
 | Réglage de l'image | Valeur |
