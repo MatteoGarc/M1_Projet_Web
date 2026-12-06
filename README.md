@@ -64,9 +64,11 @@ M1_Projet_Web/
 ├── frontend-starter/   Application Angular 22 (pages, services, moteur audio)
 ├── e2e/                Tests de bout en bout Playwright et leur lanceur isolé
 ├── docs/               Guide utilisateur, déploiement, dépannage, limites, captures d'écran
+├── deploy/             Installation sur une VM Ubuntu (Oracle Cloud…) : Caddy + HTTPS, service systemd
 ├── API_CONTRACT.md     Contrat HTTP de l'API
 ├── ARCHITECTURE.md     Schéma et description de l'architecture
 ├── CONTRIBUTING.md     Méthode de travail de l'équipe (Git, PR, conventions)
+├── Dockerfile          Image unique (API + frontend) pour l'hébergement
 └── README.md
 ```
 
@@ -77,7 +79,7 @@ M1_Projet_Web/
 | [`docs/GUIDE_UTILISATEUR.md`](docs/GUIDE_UTILISATEUR.md) | Utilisation de l'application, captures d'écran à l'appui |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Schémas d'architecture, rôle de chaque bloc, technologies, choix techniques |
 | [`API_CONTRACT.md`](API_CONTRACT.md) | Toutes les routes de l'API : paramètres, corps, réponses, erreurs |
-| [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md) | Variables d'environnement, MongoDB local ou Atlas, mise en production |
+| [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md) | Variables d'environnement, MongoDB local ou Atlas, hébergement gratuit sur Oracle Cloud, Docker, mise en production |
 | [`docs/DEPANNAGE.md`](docs/DEPANNAGE.md) | Problèmes courants et solutions |
 | [`docs/LIMITES.md`](docs/LIMITES.md) | Limites connues et pistes d'amélioration |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branches, commits, pull requests, conventions de code |
