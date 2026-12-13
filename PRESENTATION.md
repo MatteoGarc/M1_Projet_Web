@@ -72,11 +72,13 @@ M1_Projet_Web/
 ├── e2e/                Tests de bout en bout Playwright et leur lanceur isolé
 ├── docs/               Guide utilisateur, déploiement, dépannage, limites, captures d'écran
 ├── deploy/             Installation sur une VM Ubuntu (Oracle Cloud…) : Caddy + HTTPS, service systemd
+├── parcours/           Le parcours de développement, étape par étape
 ├── API_CONTRACT.md     Contrat HTTP de l'API
 ├── ARCHITECTURE.md     Schéma et description de l'architecture
 ├── CONTRIBUTING.md     Méthode de travail de l'équipe (Git, PR, conventions)
 ├── Dockerfile          Image unique (API + frontend) pour l'hébergement
-└── README.md
+├── PRESENTATION.md     Ce document : présentation technique du projet
+└── README.md           Présentation du projet pour le rendu : pourquoi, parties remarquables, problèmes rencontrés
 ```
 
 ## Documentation
