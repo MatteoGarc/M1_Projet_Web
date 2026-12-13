@@ -61,9 +61,9 @@ describe('LoginPageComponent (API simulée)', () => {
     vi.restoreAllMocks();
   });
 
-  it('pré-remplit le compte de démonstration', () => {
+  it('pré-remplit l’email de démonstration mais laisse le mot de passe à saisir', () => {
     expect(input('email').value).toBe('demo@example.com');
-    expect(input('password').value).toBe('Demo1234!');
+    expect(input('password').value).toBe('');
   });
 
   it('succès : POST /api/auth/login, token stocké puis redirection vers /tracks', async () => {

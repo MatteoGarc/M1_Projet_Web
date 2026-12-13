@@ -1,0 +1,11 @@
+# Jamais dans l'image : secrets, dépendances et builds locaux, données.
+**/.env
+**/node_modules
+**/dist
+**/.angular
+backend/data
+frontend-starter/fichiers-audio-de-test
+e2e
+docs
+.git
+.idea

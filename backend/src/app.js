@@ -39,10 +39,18 @@ const allowed = new Set([
   "audio/x-m4a",
 ]);
 
-/** Build an application without opening a port or a database connection. */
+/**
+ * Build an application without opening a port or a database connection.
+ *
+ * `uploadsDir` (variable UPLOADS_DIR) permet de placer les fichiers audio sur
+ * un volume persistant chez un hébergeur. `frontendDir` (variable
+ * FRONTEND_DIR) fait servir le build Angular par Express : frontend et API
+ * partagent alors la même origine, sans serveur web frontal.
+ */
 export function createApp({
-  uploadsDir = path.resolve("data/uploads"),
+  uploadsDir = process.env.UPLOADS_DIR || path.resolve("data/uploads"),
   jwtSecret = process.env.JWT_SECRET || "tp1-development-secret",
+  frontendDir = process.env.FRONTEND_DIR || undefined,
 } = {}) {
   const UPLOADS = path.resolve(uploadsDir);
   const SECRET = jwtSecret;
@@ -694,6 +702,8 @@ export function createApp({
     }
   });
 
+  if (frontendDir) serveFrontend(app, frontendDir);
+
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {
     console.error("[error] Erreur reçue par le gestionnaire central", error);
@@ -715,4 +725,40 @@ export function createApp({
   });
 
   return app;
+}
+
+/**
+ * Sert le build Angular (`dist/gpc/browser/`) après les routes de l'API.
+ *
+ * - les fichiers existants sont envoyés tels quels ;
+ * - une URL de l'application (/tracks, /record…) renvoie index.html, pour
+ *   qu'un rechargement de page fonctionne (application monopage) ;
+ * - /api/* et les fichiers absents (/inconnu.js) ne reçoivent jamais
+ *   index.html : ils gardent la réponse 404 habituelle d'Express.
+ *
+ * Le build n'a pas d'empreinte dans le nom de ses fichiers (main.js…) :
+ * `no-cache` oblige le navigateur à revalider, pour voir chaque mise à jour.
+ */
+function serveFrontend(app, frontendDir) {
+  const root = path.resolve(frontendDir);
+  const indexHtml = path.join(root, "index.html");
+  if (!fs.existsSync(indexHtml)) {
+    const error = new Error(`Build Angular introuvable : ${indexHtml}`);
+    console.error("[startup] FRONTEND_DIR ne contient pas index.html", error);
+    throw error;
+  }
+  const noCache = (res) => res.set("Cache-Control", "no-cache");
+
+  app.use(express.static(root, { index: false, setHeaders: noCache }));
+  app.get("/{*page}", (req, res, next) => {
+    if (req.path === "/api" || req.path.startsWith("/api/") || path.extname(req.path)) return next();
+    noCache(res);
+    res.sendFile(indexHtml, (error) => {
+      if (error) {
+        console.error(`[frontend] Erreur d'envoi de index.html pour ${req.path}`, error);
+        if (!res.headersSent) next(error);
+      }
+    });
+  });
+  console.log(`[startup] Frontend servi depuis ${root}`);
 }

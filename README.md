@@ -2,7 +2,9 @@
 
 **Bibliothèque de backing tracks et enregistreur multipiste, directement dans le navigateur.**
 
-Guitar Practice Cloud permet à un musicien de stocker ses pistes d'accompagnement (MP3, WAV, OGG, M4A), de les écouter depuis n'importe quel poste, et d'enregistrer ses propres morceaux en superposant plusieurs prises (mélodie, puis rythmique, puis voix…). Le mixage final est encodé en MP3 dans le navigateur, puis sauvegardé dans sa bibliothèque. Chaque piste peut ensuite être **exportée** (dans son format d'origine, en MP3 ou en WAV), ou toute la bibliothèque d'un coup dans une archive ZIP. L'application se **personnalise** : thème clair ou sombre, couleur d'accent, taille du texte.
+🌐 **Version en ligne : <https://gpc-m1.duckdns.org>** (compte de démonstration : `demo@example.com` / `Demo1234!`)
+
+Guitar Practice Cloud permet à un musicien de stocker ses pistes d'accompagnement (MP3, WAV, OGG, M4A), de les écouter depuis n'importe quel poste, et d'enregistrer ses propres morceaux en superposant plusieurs prises (mélodie, puis rythmique, puis voix…). Le mixage final est encodé en MP3 dans le navigateur, puis sauvegardé dans sa bibliothèque. Chaque piste peut ensuite être **exportée** (dans son format d'origine, en MP3 ou en WAV), ou toute la bibliothèque d'un coup dans une archive ZIP. Pendant l'écoute, des **visualisations** réagissent à la musique. L'application se **personnalise** : thème clair ou sombre, couleur d'accent, taille du texte.
 
 ![Bibliothèque de pistes](docs/images/02-bibliotheque.png)
 
@@ -30,8 +32,8 @@ Le contrat HTTP entre le frontend et le backend est décrit dans [`API_CONTRACT.
 
 | Membre | Compte GitHub | Contributions principales |
 |---|---|---|
-| **Pierre Mayer** | [`mp301935`](https://github.com/mp301935) | Code de base, enregistreur MP3 multipiste, correctifs de vulnérabilités, tests E2E Playwright |
-| **Mattéo Garcin** | [`MatteoGarc`](https://github.com/MatteoGarc) | Initialisation du dépôt, fond animé WebGL (shader), tests du backend |
+| **Pierre Mayer** | [`mp301935`](https://github.com/mp301935) | Code de base, enregistreur MP3 multipiste, correctifs de vulnérabilités, tests E2E Playwright, export et paramètres, pagination adaptée à l'écran, mise en ligne (Docker, Oracle Cloud) |
+| **Mattéo Garcin** | [`MatteoGarc`](https://github.com/MatteoGarc) | Initialisation du dépôt, fond animé WebGL (shader), visualisations audio (Butterchurn, ISF), tests du backend |
 
 Le travail suit un flux Git simple : `main` (version rendue), `develop` (intégration), et une branche `feature/*` ou `fix/*` par fonctionnalité, fusionnée par pull request.
 
@@ -49,12 +51,17 @@ Le travail suit un flux Git simple : `main` (version rendue), `develop` (intégr
   - édition de chaque prise : coupe, boucle, décalage, volume, filtre, distorsion, écho, réverbération ;
   - écoute du mixage en direct, puis rendu hors ligne, encodage MP3 (192 kbit/s) et envoi vers la bibliothèque ;
   - protection contre la perte d'un enregistrement non sauvegardé (garde de navigation).
+- **Visualisations audio** (bibliothèque) :
+  - fond réactif WebGL, 17 presets Butterchurn (MilkDrop) et 8 shaders ISF originaux, qui réagissent à la piste en cours de lecture, sans micro ;
+  - réglages d'intensité et de sensibilité, vue immersive en plein écran ;
+  - catalogue illustré, filtré par ambiance, avec favoris.
 - **Paramètres** :
   - apparence : thème clair, sombre ou selon le système, quatre couleurs d'accent, trois tailles de texte, fond animé ;
   - bibliothèque : pistes par page (automatique selon l'écran : 4 sur un téléphone, 6 sur un écran moyen, 10 sur un grand écran ; ou un nombre fixe), format d'export par défaut ;
   - compte : nom, email et mot de passe, avec confirmation par le mot de passe actuel ;
   - export de toutes ses données, et suppression définitive du compte.
-- **Interface** : Angular Material, notifications accessibles, fond animé WebGL désactivé si l'utilisateur préfère réduire les animations.
+- **Interface** : Angular Material, notifications accessibles, visualisations désactivées si l'utilisateur préfère réduire les animations.
+- **Mise en ligne** : image Docker unique (l'API sert aussi le frontend), ou script d'installation sur une VM gratuite Oracle Cloud avec HTTPS automatique.
 
 ## Structure du dépôt
 
@@ -64,9 +71,11 @@ M1_Projet_Web/
 ├── frontend-starter/   Application Angular 22 (pages, services, moteur audio)
 ├── e2e/                Tests de bout en bout Playwright et leur lanceur isolé
 ├── docs/               Guide utilisateur, déploiement, dépannage, limites, captures d'écran
+├── deploy/             Installation sur une VM Ubuntu (Oracle Cloud…) : Caddy + HTTPS, service systemd
 ├── API_CONTRACT.md     Contrat HTTP de l'API
 ├── ARCHITECTURE.md     Schéma et description de l'architecture
 ├── CONTRIBUTING.md     Méthode de travail de l'équipe (Git, PR, conventions)
+├── Dockerfile          Image unique (API + frontend) pour l'hébergement
 └── README.md
 ```
 
@@ -77,11 +86,12 @@ M1_Projet_Web/
 | [`docs/GUIDE_UTILISATEUR.md`](docs/GUIDE_UTILISATEUR.md) | Utilisation de l'application, captures d'écran à l'appui |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Schémas d'architecture, rôle de chaque bloc, technologies, choix techniques |
 | [`API_CONTRACT.md`](API_CONTRACT.md) | Toutes les routes de l'API : paramètres, corps, réponses, erreurs |
-| [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md) | Variables d'environnement, MongoDB local ou Atlas, mise en production |
+| [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md) | Variables d'environnement, MongoDB local ou Atlas, hébergement gratuit sur Oracle Cloud, Docker, mise en production |
 | [`docs/DEPANNAGE.md`](docs/DEPANNAGE.md) | Problèmes courants et solutions |
 | [`docs/LIMITES.md`](docs/LIMITES.md) | Limites connues et pistes d'amélioration |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branches, commits, pull requests, conventions de code |
 | [`frontend-starter/README.md`](frontend-starter/README.md) | Commandes et organisation du frontend |
+| [`frontend-starter/VISUALIZERS.md`](frontend-starter/VISUALIZERS.md) | Fonctionnement des visualisations audio, catalogue et licences |
 | [`backend/TESTING.md`](backend/TESTING.md) · [`e2e/README.md`](e2e/README.md) | Détail des tests du backend et des tests de bout en bout |
 
 ## Démarrage rapide
@@ -98,7 +108,7 @@ cp .env.example .env      # PowerShell : Copy-Item .env.example .env
 npm start                 # API sur http://localhost:3000
 ```
 
-Au premier démarrage, un compte de démonstration est créé : `demo@example.com` / `Demo1234!`.
+Au premier démarrage, un compte de démonstration est créé : `demo@example.com` / `Demo1234!`. La page de connexion propose déjà son email, mais le mot de passe doit être saisi.
 
 ### 2. Frontend
 
@@ -125,7 +135,8 @@ Détails : [`e2e/README.md`](e2e/README.md) et [`backend/TESTING.md`](backend/TE
 
 | Couche | Technologies |
 |---|---|
-| Frontend | Angular 22 (composants standalone, Signals), Angular Material, RxJS, Web Audio API, MediaRecorder, WebGL, lamejs |
+| Frontend | Angular 22 (composants standalone, Signals), Angular Material, RxJS, Web Audio API, MediaRecorder, WebGL, lamejs, Butterchurn, interactive-shader-format |
 | Backend | Node.js 22+, Express 5, Mongoose 9, Multer, JSON Web Token, bcryptjs |
 | Données | MongoDB (utilisateurs et métadonnées), système de fichiers (contenu audio) |
 | Tests | Vitest + jsdom, `node:test` + mongodb-memory-server, Playwright |
+| Hébergement | Docker, Caddy (HTTPS Let's Encrypt), systemd, Oracle Cloud *Always Free* |

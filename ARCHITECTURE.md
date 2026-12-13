@@ -17,10 +17,10 @@ flowchart LR
         direction TB
         PAGES["Pages<br/>login · register<br/>tracks · record (lazy) · settings (lazy)"]
         GUARDS["Guards<br/>authGuard<br/>unsavedChangesGuard"]
-        SERVICES["Services<br/>AuthService · TrackService · LibraryExportService<br/>PreferencesService · ScreenSizeService · DownloadService<br/>AudioInputService · NotificationService"]
-        AUDIO["Moteur audio<br/>TakeRecorder · MixPlayer<br/>take-graph · renderMix<br/>mp3 / wav-encoder · convertAudio"]
+        SERVICES["Services<br/>AuthService · TrackService · LibraryExportService<br/>PreferencesService · ScreenSizeService · DownloadService<br/>AudioInputService · AudioAnalysisService · NotificationService"]
+        AUDIO["Moteur audio<br/>TakeRecorder · MixPlayer<br/>take-graph · renderMix<br/>mp3 / wav-encoder · convertAudio<br/>visualisations (WebGL)"]
         INTER["Intercepteurs HTTP<br/>authInterceptor (+ Bearer)<br/>unauthorizedInterceptor (401)"]
-        LS[("localStorage<br/>gpc_token · gpc_preferences")]
+        LS[("localStorage<br/>gpc_token · gpc_preferences<br/>gpc-visual-favorites")]
         MIC(["Micro / interface audio"])
 
         PAGES --> GUARDS
@@ -31,7 +31,7 @@ flowchart LR
         SERVICES <--> LS
     end
 
-    PROXY["② Proxy de dev<br/>ng serve<br/>/api → :3000"]
+    PROXY["② Intermédiaire<br/>dev : ng serve, /api → :3000<br/>prod : Caddy (HTTPS) → :3000"]
 
     subgraph API["③ Serveur — Node.js / Express 5"]
         direction TB
@@ -42,8 +42,10 @@ flowchart LR
         MULTER["Multer<br/>filtre MIME · 25 Mo max<br/>nom UUID"]
         ERR["Gestionnaire d'erreurs<br/>400 · 403 · 404 · 409 · 413 · 500"]
         MODELS["Modèles Mongoose<br/>User · Track"]
+        STATIC["Build Angular<br/>(production, FRONTEND_DIR)"]
 
         MW --> AUTH --> ROUTES
+        MW --> STATIC
         ROUTES --> MULTER
         ROUTES --> MODELS
         ROUTES --> ZIP
@@ -53,7 +55,7 @@ flowchart LR
     subgraph DATA["④ Persistance"]
         direction TB
         MONGO[("MongoDB<br/>users · tracks")]
-        DISK[("Disque<br/>data/uploads/*.mp3…")]
+        DISK[("Disque<br/>data/uploads/*.mp3…<br/>(UPLOADS_DIR)")]
     end
 
     INTER -- "HTTP JSON / multipart<br/>Authorization: Bearer JWT" --> PROXY
@@ -70,9 +72,9 @@ flowchart LR
 
 | Repère | Bloc | Rôle |
 |---|---|---|
-| ① | **Navigateur (Angular)** | Interface, gestion de la session, préférences d'affichage, et **tout le traitement audio** : capture, édition, mixage, encodage MP3, et conversion MP3/WAV à l'export. Le serveur ne reçoit et n'envoie que des fichiers finis. |
-| ② | **Proxy de développement** | `ng serve` relaie `/api/*` vers `http://localhost:3000` (`proxy.conf.json`). Le frontend appelle donc des URL relatives, sans souci de CORS en développement. |
-| ③ | **API Express** | Point d'entrée unique, sans état : chaque requête privée porte son JWT. L'API valide les entrées, vérifie que la ressource appartient bien à l'utilisateur, puis lit ou écrit les données. Elle construit aussi les archives ZIP d'export, en flux. |
+| ① | **Navigateur (Angular)** | Interface, gestion de la session, préférences d'affichage, et **tout le traitement audio** : capture, édition, mixage, encodage MP3, conversion MP3/WAV à l'export, analyse de la musique pour les visualisations. Le serveur ne reçoit et n'envoie que des fichiers finis. |
+| ② | **Intermédiaire** | En développement, `ng serve` relaie `/api/*` vers `http://localhost:3000` (`proxy.conf.json`). En production, Caddy termine le HTTPS et relaie tout vers Node.js (voir [Mise en production](#mise-en-production)). Dans les deux cas, le frontend appelle des URL relatives, sans souci de CORS. |
+| ③ | **API Express** | Point d'entrée unique, sans état : chaque requête privée porte son JWT. L'API valide les entrées, vérifie que la ressource appartient bien à l'utilisateur, puis lit ou écrit les données. Elle construit aussi les archives ZIP d'export, en flux. En production, elle sert aussi les fichiers du build Angular. |
 | ④ | **Persistance** | MongoDB conserve les utilisateurs et les **métadonnées** des pistes. Les **octets audio** restent sur le disque, sous un nom aléatoire (UUID) qui n'est jamais exposé au client. |
 | `-->` | Flèche pleine | Appel ou flux de données |
 | `-.->` | Flèche pointillée | Propagation d'une erreur (`next(error)`) |
@@ -82,7 +84,7 @@ flowchart LR
 
 ## ① Frontend : `frontend-starter/`
 
-**Technologies** : Angular 22 (composants standalone, Signals, `input()` / `output()`), Angular Material 22 (thème *azure-blue*), RxJS 7, TypeScript 6, `@breezystack/lamejs` (encodeur MP3), Web Audio API, MediaRecorder, WebGL.
+**Technologies** : Angular 22 (composants standalone, Signals, `input()` / `output()`), Angular Material 22 (thème *azure-blue*), RxJS 7, TypeScript 6, `@breezystack/lamejs` (encodeur MP3), Web Audio API, MediaRecorder, WebGL, Butterchurn 2.6 et `interactive-shader-format` 2.8 (visualisations).
 
 ### Pages et routage (`routes.ts`)
 
@@ -90,20 +92,20 @@ flowchart LR
 |---|---|---|---|
 | `/login`, `/register` | `LoginPageComponent`, `RegisterPageComponent` | — | Formulaires réactifs d'authentification |
 | `/profile` | — | — | Ancienne page Profil, remplacée par les Paramètres : redirige vers `/settings` |
-| `/tracks` | `TracksPageComponent` | `authGuard` | Bibliothèque paginée, import avec progression, lecture, suppression, export (une piste, une sélection ou tout en ZIP) |
+| `/tracks` | `TracksPageComponent` | `authGuard` | Bibliothèque paginée, import avec progression, lecture, suppression, export (une piste, une sélection ou tout en ZIP), visualisations audio |
 | `/record` | `RecorderPageComponent` (**chargé à la demande**) | `authGuard` + `unsavedChangesGuard` | Enregistreur multipiste. L'encodeur MP3 n'est téléchargé que si l'utilisateur ouvre cette page. |
 | `/settings` | `SettingsPageComponent` (**chargé à la demande**) | `authGuard` | Apparence, préférences de la bibliothèque, compte (nom, email, mot de passe), export de toutes les données, suppression du compte |
 
-Composants réutilisables : `TrackCardComponent` (une piste, ses actions et sa case de sélection), `TakeEditorComponent` (réglages d'une prise, composant de présentation pur), `WaveformComponent` (forme d'onde), `ConfirmDialogComponent` (dialogue Material), `ExportDialogComponent` (export d'une piste), `LibraryExportStatusComponent` (progression d'une archive ZIP), `AccountSettingsComponent` et `DeleteAccountComponent` (sections du compte), `FormStatusComponent` (message de résultat d'un formulaire), `ShaderBackgroundComponent` (fond animé).
+Composants réutilisables : `TrackCardComponent` (une piste, ses actions et sa case de sélection), `TakeEditorComponent` (réglages d'une prise, composant de présentation pur), `WaveformComponent` (forme d'onde), `ConfirmDialogComponent` (dialogue Material), `ExportDialogComponent` (export d'une piste), `LibraryExportStatusComponent` (progression d'une archive ZIP), `AccountSettingsComponent` et `DeleteAccountComponent` (sections du compte), `FormStatusComponent` (message de résultat d'un formulaire), `ShaderBackgroundComponent` (visualisations audio de la bibliothèque).
 
 ### Couche « shared »
 
 | Dossier | Contenu | Rôle |
 |---|---|---|
-| `services/` | `AuthService`, `TrackService`, `LibraryExportService`, `PreferencesService`, `ScreenSizeService`, `DownloadService`, `AudioInputService`, `NotificationService` | Seuls points d'accès à `HttpClient`, au `localStorage`, à la taille de l'écran, aux téléchargements, au micro et aux notifications : les composants n'appellent jamais l'API directement. |
+| `services/` | `AuthService`, `TrackService`, `LibraryExportService`, `PreferencesService`, `ScreenSizeService`, `DownloadService`, `AudioInputService`, `AudioAnalysisService`, `NotificationService` | Seuls points d'accès à `HttpClient`, au `localStorage`, à la taille de l'écran, aux téléchargements, au micro, à l'analyse de la musique jouée et aux notifications : les composants n'appellent jamais l'API directement. |
 | `interceptors/` | `authInterceptor`, `unauthorizedInterceptor` | Ajoute `Authorization: Bearer <token>` à chaque requête. Sur une réponse 401 (hors `/api/auth/*`), déconnecte l'utilisateur et le renvoie vers `/login`. |
 | `guards/` | `authGuard`, `unsavedChangesGuard` | Bloque les pages privées sans token. Demande une confirmation avant de quitter un enregistrement non sauvegardé. |
-| `audio/` | voir ci-dessous | Moteur audio, sans dépendance à Angular hormis les Signals |
+| `audio/` | voir ci-dessous | Moteur audio de l'enregistreur et de l'export, moteurs de visualisation, sans dépendance à Angular hormis les Signals |
 | `models/`, `validators/`, `pipes/`, `utils/` | Types et états (upload, export, formulaires, préférences), validation des fichiers (format, 25 Mo), affichage des tailles, messages d'erreur HTTP, progression des transferts, formats audio et noms de fichiers sûrs | Logique pure, testée isolément |
 | `testing/` | `fake-media-recorder`, `fake-web-audio` | Doublures de test pour les API navigateur absentes de jsdom |
 
@@ -187,9 +189,31 @@ Par défaut, la préférence « pistes par page » vaut `auto`. `ScreenSizeServi
 
 Sur ordinateur, la bibliothèque affiche deux colonnes : des nombres pairs remplissent chaque ligne. `TracksPageComponent` calcule la taille de page (`resolveTracksPerPage(préférence, taille d'écran)`). Un `effect()` recharge la liste quand cette taille change : téléphone tourné, fenêtre redimensionnée ou préférence modifiée. La page est alors recalculée pour que **la première piste affichée reste visible** : `page = ⌊(page − 1) × ancienne taille ÷ nouvelle taille⌋ + 1`. La pagination reste faite par le serveur (`?page=…&limit=…`), qui plafonne toujours `limit` à 20.
 
-### Fond animé WebGL
+### Visualisations audio
 
-`ShaderBackgroundComponent` dessine un fragment shader GLSL sur un `<canvas>`, **hors de la zone Angular** (`runOutsideAngular`) pour ne pas déclencher de détection de changements à chaque image. Le rendu est limité à 60 images par seconde et à 2 millions de pixels. L'animation est mise en pause quand l'onglet est masqué, et elle est désactivée si l'utilisateur a demandé à réduire les animations (`prefers-reduced-motion`) ou si le contexte WebGL est perdu. Le choix « animé ou non » est une préférence enregistrée (`PreferencesService`), modifiable depuis la bibliothèque ou les Paramètres.
+La bibliothèque affiche des visuels WebGL qui réagissent à la piste en cours de lecture. Le détail (catalogue, réglages, licences, vérifications) est dans [`frontend-starter/VISUALIZERS.md`](frontend-starter/VISUALIZERS.md).
+
+```mermaid
+flowchart LR
+    PLAYER(["Élément audio du lecteur"]) -->|MediaElementSource| ANA["AudioAnalysisService<br/>AnalyserNode · FFT 2048<br/>énergie, graves, médiums, aigus, attaques"]
+    ANA -->|son| HP(["Haut-parleurs"])
+    ANA -->|mesures| SLOT["ShaderBackgroundComponent<br/>RendererSlot · boucle ≤ 60 im/s"]
+    SLOT --> R1["Fond réactif<br/>shader GLSL"]
+    SLOT --> R2["Butterchurn<br/>17 presets MilkDrop"]
+    SLOT --> R3["ISF<br/>8 shaders du projet"]
+```
+
+| Élément | Rôle |
+|---|---|
+| `AudioAnalysisService` | Fourni par la page de la bibliothèque, avec son propre `AudioContext`, distinct de celui de l'enregistreur. Il fait passer le son de l'élément `<audio>` du lecteur par un analyseur, qui le transmet ensuite aux haut-parleurs : la musique n'est jouée qu'une fois. Il calcule à chaque image l'énergie et trois bandes de fréquences, lissées dans le temps. |
+| `audio-features.ts`, `audio-reaction.ts`, `reactive-mapping.ts` | Calculs purs : bandes de fréquences, détection des attaques (flux spectral), références qui s'adaptent au volume du morceau, réglage de sensibilité. |
+| `reactive-renderer.ts`, `butterchurn-renderer.ts`, `isf-renderer.ts` | Les trois moteurs, derrière une même interface `VisualRenderer` (`resize`, `render`, `destroy`). Butterchurn et ISF sont chargés **à la demande** (`import()` dynamique), et leurs presets sont des fichiers locaux (`public/visualizers/`), lus seulement quand on les choisit. |
+| `renderer-slot.ts` | Garde un seul moteur actif. Un moteur dont le chargement se termine après un nouveau choix est détruit aussitôt. |
+| `visual-catalog.ts` | Catalogue des 25 visuels (nom, moteur, ambiance, aperçu) et lecture des favoris enregistrés. |
+
+La boucle de rendu tourne **hors de la zone Angular** (`runOutsideAngular`), pour ne pas déclencher de détection de changements à chaque image. Elle est limitée à environ 60 images par seconde, à une densité de 1,5 pixel par pixel CSS et à 2 millions de pixels. Elle s'arrête quand l'onglet est masqué ou que le visuel sort de l'écran. Les visuels sont coupés si l'utilisateur a demandé à réduire les animations (`prefers-reduced-motion`). Si le contexte WebGL est perdu ou qu'un moteur ne se charge pas, la musique continue et un bouton **Réessayer** est proposé.
+
+Le choix « visuels actifs ou suspendus » est une préférence enregistrée (`PreferencesService`), modifiable depuis la bibliothèque ou les Paramètres. Les favoris du catalogue sont conservés dans `localStorage` (clé `gpc-visual-favorites`). Le mode, l'intensité et la sensibilité reviennent à leur valeur par défaut à chaque visite.
 
 ---
 
@@ -201,7 +225,7 @@ Sur ordinateur, la bibliothèque affiche deux colonnes : des nombres pairs rempl
 |---|---|
 | `src/server.js` | Point d'entrée : appelle `startServer()` et sort avec le code 1 en cas d'échec. |
 | `src/startup.js` | Se connecte à MongoDB **avant** d'ouvrir le port, crée le compte de démonstration s'il est absent, puis démarre l'écoute. Les options (URI, port) sont injectables pour les tests. |
-| `src/app.js` | `createApp()` construit l'application Express **sans ouvrir de port ni de connexion**. Elle est donc testable directement. |
+| `src/app.js` | `createApp()` construit l'application Express **sans ouvrir de port ni de connexion**. Elle est donc testable directement. Le dossier des fichiers audio (`UPLOADS_DIR`) est configurable, et, si `FRONTEND_DIR` est défini, l'application sert aussi le build Angular après les routes de l'API. |
 | `src/models/User.js` | Schéma utilisateur. Le mot de passe est un champ virtuel, haché par bcrypt dans un hook `pre('validate')` ; `setPassword()` hache un nouveau mot de passe. `passwordHash` est en `select: false`. |
 | `src/models/Track.js` | Métadonnées d'une piste (`ownerId`, titre, nom d'origine, type MIME, taille). `storedName` est masqué. Un index `{ownerId, createdAt}` sert la liste triée. |
 | `src/pagination.js` | Validation stricte de `page` et `limit` (entiers sûrs, normalisation, plafond à 20), effectuée avant toute requête MongoDB. |
@@ -214,6 +238,8 @@ Sur ordinateur, la bibliothèque affiche deux colonnes : des nombres pairs rempl
 requête → journal HTTP → CORS → express.json → [auth JWT] → [multer] → route → réponse
                                                                           ↘ erreur → gestionnaire central (400 / 404 / 500)
 ```
+
+En production (`FRONTEND_DIR` défini), une requête qui ne correspond à aucune route de l'API est ensuite servie par le build Angular : un fichier existant est envoyé tel quel, et une URL de l'application (`/tracks`, `/record`…) reçoit `index.html`, pour qu'un rechargement de page fonctionne. Les URL `/api/*` inconnues et les fichiers absents gardent leur `404`.
 
 ### Export d'une archive ZIP
 
@@ -268,7 +294,28 @@ erDiagram
 | Donnée | Stockage | Raison |
 |---|---|---|
 | Utilisateurs, métadonnées des pistes | MongoDB (local ou Atlas) via Mongoose | Requêtes, index, pagination, validation par schéma |
-| Contenu audio | Disque du serveur, `backend/data/uploads/` | Fichiers volumineux, servis en flux par `res.sendFile` |
+| Contenu audio | Disque du serveur, `backend/data/uploads/` (ou le dossier indiqué par `UPLOADS_DIR`) | Fichiers volumineux, servis en flux par `res.sendFile` |
+
+---
+
+## Mise en production
+
+En production, **un seul processus Node.js** sert l'API et le frontend : le navigateur charge le site et appelle `/api/*` sur la même adresse, comme avec le proxy de développement.
+
+```
+Navigateur ──HTTPS──▶ Caddy :443 ──▶ Node.js :3000 ──┬──▶ build Angular     (FRONTEND_DIR)
+                                                      ├──▶ API /api/*  ──▶ MongoDB Atlas
+                                                      └──▶ fichiers audio   (UPLOADS_DIR)
+```
+
+| Élément | Rôle |
+|---|---|
+| [`deploy/install.sh`](deploy/install.sh) | Installe tout sur une VM Ubuntu (Oracle Cloud *Always Free*) : Node.js, Caddy, pare-feu, build du frontend, secret JWT aléatoire. Relancé après un `git pull`, il met le site à jour. |
+| [`deploy/Caddyfile`](deploy/Caddyfile) | Caddy obtient et renouvelle le certificat HTTPS (Let's Encrypt), redirige HTTP vers HTTPS et relaie tout vers Node.js. Le HTTPS est indispensable : sans lui, le navigateur refuse l'accès au micro. |
+| [`deploy/gpc-api.service`](deploy/gpc-api.service) | Service systemd : démarrage avec la VM, redémarrage automatique, `NODE_ENV=production`, écriture limitée à `backend/data/`. |
+| [`Dockerfile`](Dockerfile) | Variante en conteneur : une seule image (build Angular + API), pour un hébergeur qui fournit déjà le HTTPS. |
+
+La marche à suivre complète est dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 
 ---
 
@@ -303,6 +350,8 @@ Le lanceur `e2e/run-e2e.mjs` fait un relevé de l'état de la machine, installe 
 | API sans état (JWT) | Pas de session serveur à gérer. Le frontend et l'API peuvent être déployés séparément. |
 | `createApp()` séparé de `startServer()` | Permet de tester l'application Express sans réseau ni base réelle. |
 | Page `/record` chargée à la demande | L'encodeur MP3 et le moteur audio ne pèsent pas sur le chargement initial de l'application. |
+| Moteurs de visualisation chargés à la demande | Butterchurn, ISF et leurs presets ne sont téléchargés que si l'utilisateur les choisit : le fond réactif, affiché par défaut, ne demande aucune bibliothèque. |
+| L'API sert aussi le frontend en production | Une seule adresse, donc pas de CORS ni de second serveur à configurer. Caddy n'a qu'à terminer le HTTPS. |
 | Signals plutôt qu'un store | L'état partagé de l'application est réduit (utilisateur, token, préférences, export en cours) : un store global n'apporterait que de la complexité. |
 | Archive ZIP construite par le serveur, conversion faite par le navigateur | Le serveur a déjà tous les fichiers : il les assemble en flux, sans les renvoyer un par un au navigateur. La conversion, elle, demande du calcul : elle reste chez le client, comme le reste du traitement audio. |
 | ZIP écrit « à la main » plutôt qu'avec une bibliothèque | Une centaine de lignes testées suffisent pour le cas utile (fichiers déjà compressés, sans ZIP64), sans dépendance de plus à maintenir et à auditer. |

@@ -1,6 +1,6 @@
 # Frontend Angular de Guitar Practice Cloud
 
-Application Angular 22 de Guitar Practice Cloud : authentification, bibliothèque de pistes, export, enregistreur multipiste et paramètres.
+Application Angular 22 de Guitar Practice Cloud : authentification, bibliothèque de pistes, export, visualisations audio, enregistreur multipiste et paramètres.
 Pour la vue d'ensemble du projet, voir le [README principal](../README.md). Pour l'architecture détaillée, voir [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Prérequis
@@ -34,6 +34,9 @@ Le code appelle donc toujours des URL relatives (`/api/tracks`). Il n'y a pas d'
 ## Structure
 
 ```
+public/visualizers/             Presets Butterchurn (JSON), aperçus du catalogue (JPEG), licence des presets
+scripts/                        Outil de capture des aperçus du catalogue (voir VISUALIZERS.md)
+vendor/                         Adaptateur local de mathjs-expression-parser pour interactive-shader-format (ISF)
 src/
 ├── main.ts                     Démarrage de l'application
 ├── index.html, styles.css      Page hôte et styles globaux
@@ -55,11 +58,13 @@ src/
     │   ├── delete-account/     Suppression du compte (« zone de danger »)
     │   ├── form-status/        Message de succès ou d'erreur d'un formulaire
     │   ├── confirm-dialog/     Dialogue de confirmation générique (Material)
-    │   └── shader-background/  Fond animé WebGL
+    │   └── shader-background/  Visualisations audio de la bibliothèque (fond réactif, Butterchurn, ISF)
     └── shared/
-        ├── audio/              Moteur audio : capture, circuit d'effets, lecture, mixage, MP3 et WAV, conversion
+        ├── audio/              Moteur audio : capture, circuit d'effets, lecture, mixage, MP3 et WAV, conversion ;
+        │                       analyse de la musique et moteurs de visualisation
         ├── services/           AuthService, TrackService, LibraryExportService, PreferencesService,
-        │                       ScreenSizeService, DownloadService, AudioInputService, NotificationService
+        │                       ScreenSizeService, DownloadService, AudioInputService, AudioAnalysisService,
+        │                       NotificationService
         ├── interceptors/       Ajout du JWT, gestion des 401
         ├── guards/             authGuard, unsavedChangesGuard
         ├── models/             Interfaces et états (User, Track, Page, Take, Preferences, exports…)
@@ -69,7 +74,9 @@ src/
         └── testing/            Faux MediaRecorder, fausse Web Audio API, lecture de Blob pour les tests
 ```
 
-Le rôle de chaque module audio et les choix techniques (XHR pour la progression de l'upload, lecture par Blob, Signals…) sont expliqués dans [`ARCHITECTURE.md`](../ARCHITECTURE.md), section « Frontend ».
+Le rôle de chaque module audio et les choix techniques (XHR pour la progression de l'upload, lecture par Blob, Signals…) sont expliqués dans [`ARCHITECTURE.md`](../ARCHITECTURE.md), section « Frontend ». Les visualisations sont détaillées dans [`VISUALIZERS.md`](VISUALIZERS.md).
+
+> `npm run build` affiche des avertissements sur des modules CommonJS (Butterchurn, et des dépendances de mathjs utilisé par ISF). Ils sont attendus : ces bibliothèques sont chargées à la demande, seulement si l'utilisateur choisit un visuel Butterchurn ou ISF.
 
 ## Conventions de code
 

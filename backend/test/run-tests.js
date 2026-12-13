@@ -18,7 +18,7 @@ if (!["all", "unit", "integration", "coverage"].includes(mode)) {
     ...(mode === "coverage" ? ["--experimental-test-coverage", "--test-coverage-include=src/**/*.js"] : []), ...files,
   ], {
     cwd: root, stdio: "inherit",
-    env: { ...process.env, NODE_ENV: "test", NODE_OPTIONS: "", MONGODB_URI: "", JWT_SECRET: "" },
+    env: { ...process.env, NODE_ENV: "test", NODE_OPTIONS: "", MONGODB_URI: "", JWT_SECRET: "", UPLOADS_DIR: "", FRONTEND_DIR: "" },
   });
   child.on("error", (error) => { console.error("Test runner failed", error); process.exitCode = 1; });
   child.on("exit", (code) => { process.exitCode = code ?? 1; });
