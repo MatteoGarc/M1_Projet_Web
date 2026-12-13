@@ -6,7 +6,7 @@ Projet de Master 1, module de développement Web (Université Côte d'Azur), par
 |---|---|
 | **Site en ligne** | <https://gpc-m1.duckdns.org> (compte de démonstration : `demo@example.com` / `Demo1234!`) |
 | **Code source** | <https://github.com/MatteoGarc/M1_Projet_Web> |
-| **Vidéos** | *à venir* |
+| **Vidéo** | <https://youtu.be/7Ygv90-w9hc> |
 | **Documentation technique** | [`PRESENTATION.md`](PRESENTATION.md) : fonctionnalités, installation, tests, technologies |
 | **Parcours de développement** | [`parcours/`](parcours/README.md) : le projet étape par étape |
 
