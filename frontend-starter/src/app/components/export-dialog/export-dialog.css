@@ -1,0 +1,36 @@
+:host { display: block; }
+
+.formats { display: grid; gap: 0.5rem; margin: 0 0 0.6rem; padding: 0; border: 0; }
+.formats legend { margin-bottom: 0.4rem; font-weight: 600; color: var(--gpc-text); }
+
+.format {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--gpc-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.format:has(input:checked) { border-color: var(--gpc-accent); background: var(--gpc-accent-soft); }
+.format:has(input:focus-visible) { outline: 3px solid var(--gpc-focus); outline-offset: 2px; }
+.format input { margin: 0.2rem 0 0; accent-color: var(--gpc-accent); }
+.format span { display: grid; gap: 0.15rem; }
+.format b { color: var(--gpc-text); }
+.format small { color: var(--gpc-text-muted); }
+
+.name { margin: 0.8rem 0 0; color: var(--gpc-text); }
+.name__field { display: flex; align-items: center; gap: 0.3rem; }
+.name__field input { flex: 1; min-width: 0; }
+.name__extension { font-weight: 600; color: var(--gpc-text-muted); }
+
+.status { min-height: 1rem; margin-top: 0.8rem; }
+.status p { margin: 0.4rem 0 0; font-size: 0.9rem; color: var(--gpc-text); }
+
+.message { padding: 0.65rem 0.8rem; border-radius: 8px; }
+.message--error { color: var(--gpc-danger-text); background: var(--gpc-danger-soft); border: 1px solid var(--gpc-danger-border); }
+
+mat-dialog-actions { gap: 0.5rem; }
+.secondary { color: var(--gpc-accent-text); background: var(--gpc-accent-soft); }
+button:focus-visible { outline: 3px solid var(--gpc-focus); outline-offset: 2px; }

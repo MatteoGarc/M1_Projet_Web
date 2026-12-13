@@ -1,34 +1,135 @@
+/* ===================================================================
+ * Jetons de couleur (thème et couleur d'accent)
+ *
+ * Toutes les couleurs de l'application passent par ces variables CSS.
+ * `PreferencesService` pose trois attributs sur <html> :
+ *   - data-theme="light" | "dark"      → surfaces, texte, bordures ;
+ *   - data-accent="green" | "blue" | "violet" | "copper" → couleur principale ;
+ *   - data-text-size="normal" | "large" | "larger" → taille du texte.
+ * Le script de src/index.html les pose déjà avant le démarrage d'Angular,
+ * pour éviter un « flash » de thème clair au chargement.
+ *
+ * Les teintes dérivées de l'accent (fond des boutons secondaires, texte
+ * coloré en thème sombre…) sont calculées avec color-mix() : une seule
+ * couleur suffit pour définir un nouvel accent.
+ * =================================================================== */
+:root {
+  color-scheme: light;
+
+  /* Accent : vert sapin par défaut. */
+  --gpc-accent: #1d755e;
+  --gpc-accent-deep: #123d32;
+  --gpc-accent-mid: #276c57;
+
+  /* Surfaces et texte. */
+  --gpc-bg: #f3f7f5;
+  --gpc-surface: #fff;
+  --gpc-surface-alt: #f1f8f5;
+  --gpc-text: #17312a;
+  --gpc-text-muted: #4d625c;
+  --gpc-border: #dbe7e2;
+  --gpc-border-strong: #b8cbc5;
+  --gpc-divider: #e1ebe7;
+  --gpc-dashed: #cfe0d9;
+  --gpc-shadow: #17312a14;
+
+  /* Dérivées de l'accent. */
+  --gpc-on-accent: #fff;
+  --gpc-accent-text: var(--gpc-accent);
+  --gpc-accent-soft: color-mix(in srgb, var(--gpc-accent) 12%, white);
+  --gpc-accent-hover-border: color-mix(in srgb, var(--gpc-accent) 45%, white);
+  --gpc-focus: var(--gpc-accent-deep);
+
+  /* États. */
+  --gpc-danger: #a32222;
+  --gpc-danger-text: #a32222;
+  --gpc-danger-soft: #fdecec;
+  --gpc-danger-border: #f3c1c1;
+  --gpc-success-text: #135c3f;
+  --gpc-success-soft: #e5f6ee;
+  --gpc-success-border: #b7e2cc;
+  --gpc-warning: #d9a400;
+  --gpc-record: #b02a1e;
+  --gpc-record-hover: #8f2218;
+  --gpc-clip: #c0392b;
+
+  /* Forme d'onde (lues par WaveformComponent pour dessiner sur le <canvas>). */
+  --gpc-wave-muted: #b8cbc5;
+  --gpc-wave-cursor: #123d32;
+}
+
+:root[data-accent='blue'] { --gpc-accent: #1f5fbf; --gpc-accent-deep: #12315f; --gpc-accent-mid: #2a5ea8; }
+:root[data-accent='violet'] { --gpc-accent: #6d3fb5; --gpc-accent-deep: #2f1d52; --gpc-accent-mid: #6440a8; }
+:root[data-accent='copper'] { --gpc-accent: #b4510f; --gpc-accent-deep: #4f2509; --gpc-accent-mid: #9c4a17; }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --gpc-bg: #0e1513;
+  --gpc-surface: #17211e;
+  --gpc-surface-alt: #1e2a26;
+  --gpc-text: #e2ece8;
+  --gpc-text-muted: #9fb3ac;
+  --gpc-border: #2d3d38;
+  --gpc-border-strong: #45605a;
+  --gpc-divider: #26332f;
+  --gpc-dashed: #34463f;
+  --gpc-shadow: #00000059;
+
+  /* L'accent reste la couleur des boutons pleins (texte blanc) ; une version
+     éclaircie sert pour le texte coloré, lisible sur fond sombre. */
+  --gpc-accent-text: color-mix(in srgb, var(--gpc-accent) 45%, white);
+  --gpc-accent-soft: color-mix(in srgb, var(--gpc-accent) 30%, var(--gpc-surface));
+  --gpc-accent-hover-border: color-mix(in srgb, var(--gpc-accent) 60%, var(--gpc-surface));
+  --gpc-focus: var(--gpc-accent-text);
+
+  --gpc-danger-text: #ffa3a3;
+  --gpc-danger-soft: #3a1c1c;
+  --gpc-danger-border: #6b2a2a;
+  --gpc-success-text: #9fe0c0;
+  --gpc-success-soft: #15302a;
+  --gpc-success-border: #2c5a49;
+
+  --gpc-wave-muted: #45605a;
+  --gpc-wave-cursor: #e2ece8;
+}
+
+/* Toute l'interface est en rem : changer la taille de base agrandit tout. */
+:root[data-text-size='large'] { font-size: 112.5%; }
+:root[data-text-size='larger'] { font-size: 125%; }
+
 :root {
   font-family: Inter, system-ui, sans-serif;
-  color: #17312a;
-  background: #f3f7f5;
+  color: var(--gpc-text);
+  background: var(--gpc-bg);
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 5vw; color: white; background: #123d32; }
-header small { opacity: 0.7; }
-nav { display: flex; align-items: center; gap: 1rem; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; padding: 1rem 5vw; color: white; background: var(--gpc-accent-deep); }
+header small { opacity: 0.75; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 nav button { padding: 0.4rem 0.9rem; }
 nav span { opacity: 0.85; }
-a { color: #1d755e; }
+a { color: var(--gpc-accent-text); }
 header a { color: white; }
 main { max-width: 1050px; margin: 2rem auto; padding: 0 1rem; }
-.hero { margin-bottom: 1rem; padding: 2rem; color: white; background: linear-gradient(120deg, #123d32, #276c57); border-radius: 20px; }
+.hero { margin-bottom: 1rem; padding: 2rem; color: white; background: linear-gradient(120deg, var(--gpc-accent-deep), var(--gpc-accent-mid)); border-radius: 20px; }
 .eyebrow { letter-spacing: 0.15em; font-size: 0.75rem; }
 .grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
-.card { padding: 1.3rem; background: white; border-radius: 16px; box-shadow: 0 8px 25px #17312a14; }
+.card { padding: 1.3rem; color: var(--gpc-text); background: var(--gpc-surface); border-radius: 16px; box-shadow: 0 8px 25px var(--gpc-shadow); }
 .card form, label { display: grid; gap: 0.4rem; }
 label { margin: 0.8rem 0; }
-input { padding: 0.75rem; border: 1px solid #b8cbc5; border-radius: 8px; }
-button { padding: 0.7rem 1rem; color: white; background: #1d755e; border: 0; border-radius: 8px; cursor: pointer; }
+input, select { color: var(--gpc-text); background: var(--gpc-surface); }
+input { padding: 0.75rem; border: 1px solid var(--gpc-border-strong); border-radius: 8px; }
+input[type='checkbox'], input[type='radio'] { accent-color: var(--gpc-accent); }
+button { padding: 0.7rem 1rem; color: var(--gpc-on-accent); background: var(--gpc-accent); border: 0; border-radius: 8px; cursor: pointer; }
 button:disabled { opacity: 0.45; }
 .row, .track, .pager { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.track { padding: 0.8rem 0; border-bottom: 1px solid #e1ebe7; }
-.track small { display: block; color: #61756f; }
+.track { padding: 0.8rem 0; border-bottom: 1px solid var(--gpc-divider); }
+.track small { display: block; color: var(--gpc-text-muted); }
 .pager { margin: 1rem 0; }
 audio { width: 100%; }
-.error { color: #a33; }
+.error { color: var(--gpc-danger-text); }
 
 @media (max-width: 720px) {
   header, .grid { display: block; }
@@ -39,23 +140,27 @@ audio { width: 100%; }
 /* ===================================================================
  * TP3 — Angular Material (SnackBar, Dialog, ProgressBar)
  * Le thème prédéfini `azure-blue.css` est chargé dans angular.json ;
- * on remplace ici sa couleur principale par le vert de l'application.
+ * on remplace ici ses couleurs par les jetons de l'application.
  * Ces règles sont GLOBALES car la SnackBar et le Dialog sont affichés dans
  * un « overlay » ajouté à la fin du <body>, hors des composants : les
  * styles encapsulés d'un composant ne les atteignent pas.
  * =================================================================== */
 html {
-  --mat-sys-primary: #1d755e;
-  --mat-sys-primary-container: #e4f1ec;
+  --mat-sys-primary: var(--gpc-accent);
+  --mat-sys-primary-container: var(--gpc-accent-soft);
+  --mat-progress-bar-active-indicator-color: var(--gpc-accent);
+  --mat-progress-bar-track-color: var(--gpc-divider);
+  --mat-dialog-container-color: var(--gpc-surface);
+  --mat-dialog-subhead-color: var(--gpc-text);
   /* Le thème Material prévoit la police Roboto, non chargée ici : sans ces
      jetons, le texte du dialogue et de la SnackBar passerait en police serif. */
   --mat-dialog-subhead-font: Inter, system-ui, sans-serif;
   --mat-dialog-supporting-text-font: Inter, system-ui, sans-serif;
-  --mat-dialog-supporting-text-color: #17312a;
+  --mat-dialog-supporting-text-color: var(--gpc-text);
   --mat-snack-bar-supporting-text-font: Inter, system-ui, sans-serif;
 }
 
-/* La règle globale `button { background: #1d755e }` s'appliquerait aussi au
+/* La règle globale `button { background: … }` s'appliquerait aussi au
    bouton d'action de la SnackBar : on la neutralise dans ce contexte. */
 .mat-mdc-snack-bar-container button {
   padding: 0.3rem 0.7rem;
@@ -64,9 +169,9 @@ html {
 }
 
 .snack--success {
-  --mat-snack-bar-container-color: #123d32;
+  --mat-snack-bar-container-color: var(--gpc-accent-deep);
   --mat-snack-bar-supporting-text-color: #fff;
-  --mat-snack-bar-button-color: #b7e2cc;
+  --mat-snack-bar-button-color: #fff;
 }
 
 .snack--error {
@@ -74,4 +179,3 @@ html {
   --mat-snack-bar-supporting-text-color: #fff;
   --mat-snack-bar-button-color: #ffd7d7;
 }
-

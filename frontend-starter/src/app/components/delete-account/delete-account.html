@@ -1,0 +1,26 @@
+<article class="card danger-zone" aria-labelledby="danger-title">
+  <h2 id="danger-title">Zone de danger</h2>
+  <p>
+    Supprimer votre compte efface <b>définitivement</b> votre profil, toutes vos pistes et leurs fichiers audio.
+    Pensez à exporter votre bibliothèque avant.
+  </p>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      Mot de passe actuel
+      <input type="password" formControlName="password" autocomplete="current-password" />
+    </label>
+    <label class="inline">
+      <input type="checkbox" formControlName="understood" />
+      Je comprends que cette action est irréversible.
+    </label>
+    <button type="submit" class="danger" [disabled]="status().status === 'saving'">
+      @if (status().status === 'saving') {
+        Suppression…
+      } @else {
+        Supprimer définitivement mon compte
+      }
+    </button>
+    <app-form-status [status]="status()" />
+  </form>
+</article>

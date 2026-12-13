@@ -1,0 +1,8 @@
+{
+  "name": "mathjs-expression-parser",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js",
+  "dependencies": { "mathjs": "^15.3.0" }
+}

@@ -1,0 +1,62 @@
+<h2 mat-dialog-title>Exporter « {{ data.track.title }} »</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    <fieldset class="formats">
+      <legend>Format</legend>
+      @for (option of options; track option.value) {
+        <label class="format">
+          <input type="radio" formControlName="format" [value]="option.value" />
+          <span>
+            <b>{{ option.label }}</b>
+            <small>{{ option.hint }}</small>
+          </span>
+        </label>
+      }
+    </fieldset>
+
+    <label class="name">
+      Nom du fichier
+      <span class="name__field">
+        <input formControlName="name" maxlength="100" autocomplete="off" aria-describedby="export-extension" />
+        <span id="export-extension" class="name__extension">.{{ extension() }}</span>
+      </span>
+    </label>
+
+    @let current = state();
+    <div class="status" aria-live="polite">
+      @switch (current.status) {
+        @case ('downloading') {
+          <mat-progress-bar
+            [mode]="current.progress === null ? 'indeterminate' : 'determinate'"
+            [value]="current.progress ?? 0"
+            aria-label="Téléchargement de la piste"
+          />
+          <p>Téléchargement de la piste : <b>{{ current.progress ?? '…' }} %</b></p>
+        }
+        @case ('decoding') {
+          <mat-progress-bar mode="indeterminate" aria-label="Décodage du son" />
+          <p>Décodage du son…</p>
+        }
+        @case ('encoding') {
+          <mat-progress-bar mode="determinate" [value]="current.progress" aria-label="Conversion" />
+          <p>Conversion en {{ extension().toUpperCase() }} : <b>{{ current.progress }} %</b></p>
+        }
+        @case ('error') {
+          <p class="message message--error" role="alert">{{ current.message }}</p>
+        }
+      }
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button type="button" class="secondary" (click)="cancel()">Annuler</button>
+    <button type="submit" [disabled]="busy()">
+      @if (busy()) {
+        Export en cours…
+      } @else {
+        Exporter
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

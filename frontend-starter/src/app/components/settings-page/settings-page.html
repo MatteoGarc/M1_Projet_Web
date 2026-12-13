@@ -1,0 +1,109 @@
+<section class="settings" aria-labelledby="settings-title">
+  <div class="hero">
+    <p class="eyebrow">PARAMÈTRES</p>
+    <h1 id="settings-title">Paramètres</h1>
+    <p>Personnalisez l’application et gérez votre compte.</p>
+  </div>
+
+  <!-- ============================ Apparence ============================ -->
+  <article class="card" aria-labelledby="appearance-title">
+    <h2 id="appearance-title">Apparence</h2>
+    <p class="hint">Enregistrée dans ce navigateur et appliquée immédiatement.</p>
+
+    <fieldset class="choices">
+      <legend>Thème</legend>
+      <div class="choices__list">
+        @for (option of themes; track option.value) {
+          <label class="choice">
+            <input type="radio" name="theme" [checked]="preferences().theme === option.value" (change)="set('theme', option.value)" />
+            <span class="choice__icon" aria-hidden="true">{{ option.icon }}</span>
+            {{ option.label }}
+          </label>
+        }
+      </div>
+      @if (preferences().theme === 'system') {
+        <p class="hint" aria-live="polite">Votre système demande actuellement le thème {{ resolvedTheme() === 'dark' ? 'sombre' : 'clair' }}.</p>
+      }
+    </fieldset>
+
+    <fieldset class="choices">
+      <legend>Couleur d’accent</legend>
+      <div class="choices__list">
+        @for (option of accents; track option.value) {
+          <label class="choice">
+            <input type="radio" name="accent" [checked]="preferences().accent === option.value" (change)="set('accent', option.value)" />
+            <span class="choice__swatch" [style.background]="option.color" aria-hidden="true"></span>
+            {{ option.label }}
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="choices">
+      <legend>Taille du texte</legend>
+      <div class="choices__list">
+        @for (option of textSizes; track option.value) {
+          <label class="choice">
+            <input type="radio" name="text-size" [checked]="preferences().textSize === option.value" (change)="set('textSize', option.value)" />
+            {{ option.label }}
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <label class="inline">
+      <input type="checkbox" [checked]="preferences().backgroundAnimation" (change)="setBackgroundAnimation($event)" />
+      Animer le fond de la bibliothèque
+    </label>
+    <p class="hint">Le fond reste fixe si votre système demande de réduire les animations.</p>
+
+    <button type="button" class="secondary" (click)="resetAppearance()">Rétablir l’apparence par défaut</button>
+  </article>
+
+  <!-- =========================== Bibliothèque =========================== -->
+  <article class="card" aria-labelledby="library-settings-title">
+    <h2 id="library-settings-title">Bibliothèque</h2>
+
+    <label class="select">
+      Pistes affichées par page
+      <select (change)="setTracksPerPage($event)" aria-describedby="page-size-hint">
+        <option value="auto" [selected]="preferences().tracksPerPage === 'auto'">Automatique, selon l’écran</option>
+        @for (size of pageSizes; track size) {
+          <option [value]="size" [selected]="preferences().tracksPerPage === size">{{ size }}</option>
+        }
+      </select>
+    </label>
+    <p class="hint" id="page-size-hint">
+      Automatique : {{ autoPageSizes.small }} pistes sur un téléphone, {{ autoPageSizes.medium }} sur un écran moyen,
+      {{ autoPageSizes.large }} sur un grand écran. Ici, sur {{ currentAuto().screen }} :
+      <b>{{ currentAuto().count }} pistes</b>.
+    </p>
+
+    <fieldset class="choices">
+      <legend>Format proposé à l’export d’une piste</legend>
+      <div class="choices__list">
+        @for (option of exportFormats; track option.value) {
+          <label class="choice">
+            <input type="radio" name="export-format" [checked]="preferences().exportFormat === option.value" (change)="set('exportFormat', option.value)" />
+            <span>{{ option.label }} <small>({{ option.hint }})</small></span>
+          </label>
+        }
+      </div>
+    </fieldset>
+  </article>
+
+  <app-account-settings />
+
+  <!-- ============================ Données ============================ -->
+  <article class="card" aria-labelledby="data-title">
+    <h2 id="data-title">Mes données</h2>
+    <p>
+      Téléchargez toutes vos pistes dans leur format d’origine, réunies dans une archive ZIP avec un tableau
+      récapitulatif (<code>bibliotheque.csv</code>) lisible dans un tableur.
+    </p>
+    <button type="button" (click)="exporter.start()" [disabled]="exporter.busy()">Exporter toute ma bibliothèque</button>
+    <app-library-export-status />
+  </article>
+
+  <app-delete-account />
+</section>

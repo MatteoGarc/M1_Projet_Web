@@ -1,4 +1,5 @@
 <section aria-labelledby="library-title">
+  <app-shader-background />
   <div class="hero">
     <p class="eyebrow">MA BIBLIOTHÈQUE</p>
     <h1 id="library-title">Backing tracks</h1>
@@ -6,6 +7,7 @@
   </div>
 
   <div class="grid">
+    <div class="side">
     <!-- ============ Mission 3 : upload — TP3 Mission 6 : progression ============ -->
     <article class="card upload-card" aria-labelledby="upload-title">
       <h2 id="upload-title">Importer</h2>
@@ -85,12 +87,44 @@
       </div>
     </article>
 
+    <!-- ===================== Enregistrement depuis le navigateur ===================== -->
+    <article class="card record-card" aria-labelledby="record-title">
+      <h2 id="record-title">Enregistrer un MP3</h2>
+      <p class="hint">Enregistrez-vous directement depuis le navigateur, en plusieurs prises, puis sauvegardez le résultat ici.</p>
+      <a routerLink="/record" class="button-link"><span aria-hidden="true">●</span> Ouvrir l’enregistreur</a>
+    </article>
+    </div>
+
     <!-- =================== Mission 2 : bibliothèque paginée =================== -->
     <article class="card" aria-labelledby="tracks-title">
       <div class="row">
         <h2 id="tracks-title">Mes pistes <small class="count">({{ total() }})</small></h2>
         <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
       </div>
+
+      <!-- ============================ Export ============================ -->
+      <div class="export-bar" role="toolbar" aria-label="Exporter des pistes">
+        @if (selecting()) {
+          <span class="export-bar__count" aria-live="polite">
+            {{ selectedCount() }} piste{{ selectedCount() > 1 ? 's' : '' }} sélectionnée{{ selectedCount() > 1 ? 's' : '' }}
+          </span>
+          <button type="button" class="secondary" (click)="selectPage()" [disabled]="tracks().length === 0">
+            Cocher toute la page
+          </button>
+          <button type="button" (click)="exportSelection()" [disabled]="selectedCount() === 0 || exporter.busy()">
+            Exporter la sélection (ZIP)
+          </button>
+          <button type="button" class="link" (click)="stopSelection()">Terminer la sélection</button>
+        } @else {
+          <button type="button" class="secondary" (click)="startSelection()" [disabled]="total() === 0">
+            Sélectionner des pistes
+          </button>
+          <button type="button" class="secondary" (click)="exportAll()" [disabled]="total() === 0 || exporter.busy()">
+            Tout exporter (ZIP)
+          </button>
+        }
+      </div>
+      <app-library-export-status />
 
       <!-- Lecteur : morceau en cours + erreur audio -->
       @if (audioUrl(); as url) {
@@ -99,10 +133,15 @@
             <span class="eyebrow">EN COURS DE LECTURE</span>
             <b>{{ currentTrack()?.title }}</b>
           </p>
-          <audio [src]="url" controls autoplay (error)="onAudioError($event)" (play)="onAudioPlay()">
-            Votre navigateur ne sait pas lire l’élément audio.
-          </audio>
+
         </div>
+      }
+      <audio #libraryAudio [hidden]="!audioUrl()" [attr.src]="audioUrl()" controls autoplay
+        (error)="onAudioError($event)" (play)="onAudioPlay(); activateAnalysis()" (seeking)="analysis.reset()">
+        Votre navigateur ne prend pas en charge l'audio.
+      </audio>
+      @if (analysis.error(); as message) {
+        <p role="status">{{ message }} <button type="button" (click)="activateAnalysis()">Activer l'analyse</button></p>
       }
       @if (audioError(); as message) {
         <p class="message message--error" role="alert">{{ message }}</p>
@@ -127,8 +166,12 @@
               [playing]="currentTrack()?.id === track.id && audioUrl() !== null"
               [loadingAudio]="loadingTrackId() === track.id"
               [deleting]="isDeleting(track.id)"
+              [selectable]="selecting()"
+              [selected]="isSelected(track.id)"
               (play)="play($event)"
+              (exportTrack)="openExport($event)"
               (remove)="confirmRemove($event)"
+              (selectedChange)="setSelected(track, $event)"
             />
           </li>
         } @empty {

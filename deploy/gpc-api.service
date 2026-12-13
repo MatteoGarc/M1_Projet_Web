@@ -1,0 +1,29 @@
+# Modèle du service systemd de l'API. deploy/install.sh remplace les
+# __VALEURS__ et l'installe dans /etc/systemd/system/gpc-api.service.
+
+[Unit]
+Description=Guitar Practice Cloud - API Express
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__BACKEND_DIR__
+# Équivalent de `npm start` : la configuration vient de backend/.env.
+ExecStart=__NODE__ --env-file=.env src/server.js
+Environment=NODE_ENV=production
+# Le site Angular est servi par l'API elle-même (copie du build faite par le script).
+Environment=FRONTEND_DIR=__WEB_ROOT__
+# Redémarre l'API si elle s'arrête (MongoDB injoignable, plantage…).
+Restart=on-failure
+RestartSec=5
+
+# Durcissement : le service ne peut écrire que dans backend/data/ (fichiers audio).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=__BACKEND_DIR__/data
+
+[Install]
+WantedBy=multi-user.target

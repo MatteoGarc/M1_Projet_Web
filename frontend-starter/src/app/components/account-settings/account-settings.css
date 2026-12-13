@@ -1,0 +1,17 @@
+:host { display: block; }
+
+h2 { margin-top: 0; }
+h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.hint { color: var(--gpc-text-muted); font-size: 0.85rem; font-weight: 400; }
+
+.forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+
+form {
+  align-content: start;
+  padding: 1rem;
+  border: 1px solid var(--gpc-divider);
+  border-radius: 12px;
+}
+form label { margin: 0.4rem 0; }
+form button { justify-self: start; margin-top: 0.3rem; }
+button:focus-visible { outline: 3px solid var(--gpc-focus); outline-offset: 2px; }
