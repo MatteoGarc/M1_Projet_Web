@@ -1,7 +1,7 @@
 # Configuration et déploiement
 
 Ce document décrit la configuration du backend, la mise en place de MongoDB (en local ou sur Atlas), un hébergement gratuit sur Oracle Cloud et un déploiement de production.
-Pour un simple lancement en développement, le [démarrage rapide du README](../README.md#démarrage-rapide) suffit.
+Pour un simple lancement en développement, le [démarrage rapide de PRESENTATION.md](../PRESENTATION.md#démarrage-rapide) suffit.
 
 **Sommaire** : [Variables d'environnement](#variables-denvironnement) · [MongoDB](#mongodb) · [Lancer en développement](#lancer-en-développement) · [Héberger sur Oracle Cloud](#héberger-sur-oracle-cloud-gratuit) · [Déployer en production](#déployer-en-production) · [Avec Docker](#avec-docker) · [Checklist de mise en production](#checklist-de-mise-en-production)
 
