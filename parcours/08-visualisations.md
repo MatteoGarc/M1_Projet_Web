@@ -14,34 +14,30 @@
 - `64ce17b` (01/12) Add new shader and upgrade shader
 - `a78559a` (01/12) Fix audit
 
-<!--
-  Pistes pour vous souvenir (des questions, pas des réponses) :
-  - Comment avez-vous découvert Butterchurn (presets MilkDrop) et le format ISF ?
-  - Comment faire réagir les visuels à la musique sans passer par le micro ?
-  - « Fix audit » : quel audit, et que signalait-il ?
-  - Le fonctionnement et les licences des presets sont dans ../frontend-starter/VISUALIZERS.md.
-  Les commentaires comme celui-ci sont invisibles sur GitHub : supprimez-les une fois le fichier écrit.
--->
-
 ## Objectif
 
-<!-- Ce que vous vouliez obtenir au départ. -->
+Après la présentation des différents shaders par le professeur, je voulais expérimenter les visualisations ISF et Butterchurn et les faire réagir à la musique de l'application.
 
 ## Ce qu'on a fait
 
-<!-- Les étapes concrètes, dans l'ordre. -->
+Je n'ai écrit aucun des huit shaders ISF moi-même : ils ont tous été réalisés par l'IA. Elle a également réalisé l'intégration audio. Comme pour mes autres contributions, je lui ai demandé des spécifications avant de passer au code pour vérifier la solution proposée.
+
+Les documents associés sont la [spécification des visualisations audio](../specification_shaders_audio.md), la [spécification des améliorations des réactions musicales](../specification_ameliorations_shaders_audio.md) et le [rapport d'intégration](../rapport_shaders_audio.md). Le fonctionnement et les licences sont détaillés dans [VISUALIZERS.md](../frontend-starter/VISUALIZERS.md).
 
 ## Choix et pourquoi
 
-<!-- Les options possibles, celle que vous avez prise, et pourquoi. -->
+ISF et Butterchurn étaient l'occasion d'expérimenter les technologies présentées par le professeur. Les shaders ISF générés pour le projet et les presets MilkDrop utilisés avec Butterchurn sont deux éléments distincts.
+
+Pour réagir à la musique sans passer par le micro, le code récupère directement le son du lecteur HTML avec `AudioContext.createMediaElementSource()`. Dans [AudioAnalysisService](../frontend-starter/src/app/shared/services/audio-analysis.service.ts), cette source est reliée à un `AnalyserNode`, puis à la sortie audio. L'analyse fournit le spectre des fréquences et la forme d'onde, ainsi que des mesures de graves, médiums, aigus, énergie et attaques. Les visualisations utilisent ces données pour animer le rendu. Pour ISF, [le moteur de rendu](../frontend-starter/src/app/shared/audio/isf-renderer.ts) transmet notamment le spectre et la forme d'onde sous forme de textures aux shaders. Aucun accès au microphone n'est nécessaire pour cette analyse.
 
 ## Problèmes rencontrés et solutions
 
-<!-- Ce qui a bloqué, combien de temps, et comment vous l'avez résolu ou contourné. -->
+Le principal problème concernait les dépendances : en lançant `npm audit`, je voyais des vulnérabilités de sévérité élevée. Le commit « Fix audit » visait à les corriger. En dehors de ce problème, cette partie s'est bien passée.
 
 ## Ce qu'on referait autrement
 
-<!-- Avec le recul. -->
+Je n'ai pas identifié de changement particulier à faire avec le recul sur cette partie.
+
 
 ---
 

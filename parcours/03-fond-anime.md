@@ -12,33 +12,28 @@
 - `430cbf8` (19/10) Add shader page list song
 - `2c2b5f5` (19/10) Merge branch 'develop' into feature/background
 
-<!--
-  Pistes pour vous souvenir (des questions, pas des réponses) :
-  - Pourquoi un fond animé en WebGL (shader) sur la page de la liste des morceaux ?
-  - Comment avez-vous appris à écrire un shader ?
-  - Il a fallu fusionner `develop` dans la branche avant la pull request : y a-t-il eu des conflits avec l'enregistreur ?
-  Les commentaires comme celui-ci sont invisibles sur GitHub : supprimez-les une fois le fichier écrit.
--->
-
 ## Objectif
 
-<!-- Ce que vous vouliez obtenir au départ. -->
+Le professeur nous avait parlé des shaders, et cela m'a donné envie de les expérimenter moi-même en ajoutant un fond animé à la page des morceaux.
 
 ## Ce qu'on a fait
 
-<!-- Les étapes concrètes, dans l'ordre. -->
+J'ai commencé par faire des recherches sur les shaders sur Internet, puis j'ai demandé à une IA de réaliser le code. Avant de lui faire écrire le code, je lui ai demandé un fichier de spécification pour vérifier ce qu'elle comptait faire et si cela correspondait à mes attentes.
+
+La [spécification du fond animé](../specification_shader.md) décrit le résultat attendu et le shader de référence utilisé. Le travail portait donc sur son intégration dans l'application, avec l'aide de l'IA.
 
 ## Choix et pourquoi
 
-<!-- Les options possibles, celle que vous avez prise, et pourquoi. -->
+Le fond animé était une occasion de mettre en pratique ce que le professeur nous avait présenté. Passer par une spécification avant le code me permettait de vérifier la direction proposée par l'IA.
 
 ## Problèmes rencontrés et solutions
 
-<!-- Ce qui a bloqué, combien de temps, et comment vous l'avez résolu ou contourné. -->
+Je n'ai pas rencontré de problème majeur sur cette partie.
 
 ## Ce qu'on referait autrement
 
-<!-- Avec le recul. -->
+Avec le recul, j'aurais aimé expérimenter davantage, avec plusieurs shaders différents.
+
 
 ---
 

@@ -48,6 +48,12 @@ C'était tout nouveau pour nous : c'est le prof qui nous a présenté ça en pri
 
 À voir : [`frontend-starter/VISUALIZERS.md`](frontend-starter/VISUALIZERS.md).
 
+### Expérimenter les shaders et isoler les tests du backend
+
+Mattéo a commencé par un fond animé après la présentation des shaders par le professeur, puis a expérimenté ISF et Butterchurn pour les visualisations audio. Il a fait des recherches et demandé à une IA de réaliser le code, en passant d'abord par des spécifications pour vérifier les propositions. L'IA a également écrit les tests du backend : `node:test` permet de les lancer sans démarrage manuel de l'application, et MongoDB en mémoire les isole de la vraie base.
+
+À voir : [fond animé](parcours/03-fond-anime.md), [tests backend](parcours/06-tests-backend.md) et [visualisations audio](parcours/08-visualisations.md).
+
 ### Un enregistreur qui tient dans le navigateur
 
 L'enregistrement, le mixage et l'encodage en MP3 se font entièrement dans le navigateur. On trouve ça malin : quelqu'un qui n'a rien d'installé, ou qui débute, a déjà une bonne base pour composer, juste avec son navigateur.
@@ -64,7 +70,11 @@ Pas de gros drame technique, au final : nos vrais problèmes, c'était surtout l
 - **Les vulnérabilités** : c'était un problème de versions des librairies. La correction a consisté à mettre à jour des dépendances, côté frontend comme côté backend, notamment Angular Material et Angular CDK (de la 22.1 à la 22.2).
 - **La synchronisation des prises** dans l'enregistreur : rien de spécial à en dire, ça a surtout pris du temps.
 
+Les données locales du backend ont aussi été supprimées pendant la création des tests, ce qui empêchait de lire les musiques. Mattéo les a restaurées depuis une sauvegarde ; une nouvelle exécution des tests n'a pas reproduit le problème. L'origine de la suppression reste incertaine ([détails](parcours/06-tests-backend.md)). Pour les visualisations, le principal obstacle a été les vulnérabilités signalées par `npm audit`, que le commit « Fix audit » visait à corriger ([détails](parcours/08-visualisations.md)).
+
 ## Ce qu'on a appris
+
+Pour Mattéo, ces contributions ont été l'occasion de découvrir les shaders et l'analyse du son du lecteur avec Web Audio, sans passer par le micro. Il a aussi pris l'habitude de demander une spécification à l'IA avant le code pour vérifier la solution proposée. Il aurait aimé essayer davantage de shaders pour le fond animé : voir le [fond animé](parcours/03-fond-anime.md), les [tests backend](parcours/06-tests-backend.md) et les [visualisations](parcours/08-visualisations.md).
 
 - **Playwright**, sans hésiter : c'est ce qu'on retient le plus de ce projet.
 - **Le réflexe d'aller voir ce que le navigateur sait déjà faire** : des API web comme Web Audio, qu'on pourra ressortir pour d'autres sujets. Dans la même idée, Pierre compte aussi regarder les WebContainers à l'avenir (la techno de StackBlitz qui fait tourner Node.js directement dans le navigateur).
