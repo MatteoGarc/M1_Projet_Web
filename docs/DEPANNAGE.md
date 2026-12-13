@@ -33,7 +33,9 @@ Les problèmes les plus courants, classés par partie du projet. Chaque entrée 
 | « … fait 31,2 Mo : la limite est de 25 Mo. » | Fichier trop lourd. | Le compresser, par exemple en MP3 à 192 kbit/s (environ 1,4 Mo par minute). |
 | Le nom du fichier s'affiche avec des caractères étranges (`MÃ©lodie.mp3`) | Défaut connu du décodage des noms de fichiers accentués (voir [`LIMITES.md`](LIMITES.md)). | Renommer le fichier sans accents avant l'import. Le titre peut, lui, contenir des accents. |
 | « ce format audio n'est pas pris en charge par votre navigateur » à la lecture | Le navigateur ne sait pas décoder ce format, par exemple de l'OGG sur une ancienne version de Safari. | Utiliser un autre navigateur, ou importer la piste en MP3. |
-| La page est lente et les ventilateurs s'emballent sur la bibliothèque | Le fond animé WebGL est rendu par le processeur (machine virtuelle, pas d'accélération graphique). | Cliquer sur **Animations du fond : activées**, ou décocher « Animer le fond de la bibliothèque » dans les **Paramètres**. Le choix est mémorisé. |
+| La page est lente et les ventilateurs s'emballent sur la bibliothèque | Les visualisations WebGL sont rendues par le processeur (machine virtuelle, pas d'accélération graphique). | Cliquer sur **Suspendre les visuels**, choisir **Désactivé** dans **Visualisation**, ou décocher « Animer le fond de la bibliothèque » dans les **Paramètres**. Le choix de suspendre est mémorisé. |
+| « Contexte graphique perdu. Resélectionnez un mode. », « Preset indisponible » ou « Shader indisponible » | La carte graphique a réinitialisé WebGL (mise en veille, pilote), ou le moteur de visualisation n'a pas pu se charger (connexion coupée). La musique, elle, continue. | Cliquer sur **Réessayer**, ou sur **Revenir au fond**. Si le problème revient, recharger la page. |
+| Le panneau Butterchurn ou ISF reste immobile | Aucune piste n'est en cours de lecture : les visuels réagissent à la musique jouée. | Lancer une piste avec **▶ Lire**. |
 
 ---
 

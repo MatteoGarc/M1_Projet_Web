@@ -40,7 +40,7 @@ La barre du haut reste visible quand vous faites défiler la page : la navigatio
 
 Une session dure **2 heures**. Une fois ce délai écoulé, la prochaine action vous renvoie vers la page de connexion.
 
-> Un compte de démonstration existe sur toute installation neuve : `demo@example.com` / `Demo1234!`.
+> Un compte de démonstration existe sur toute installation neuve : `demo@example.com` / `Demo1234!`. La page de connexion propose déjà son email : il reste à taper le mot de passe.
 
 ---
 
@@ -69,7 +69,28 @@ Chaque carte affiche le titre, le nom du fichier d'origine, le format (MP3, WAV,
 | **Sélectionner des pistes** · **Tout exporter (ZIP)** | Exportent plusieurs pistes, ou toute la bibliothèque, dans une archive ZIP. |
 | **Précédent / Suivant** | Change de page. L'indicateur « Page 1 / 2 » donne votre position. |
 | **Actualiser** | Recharge la liste depuis le serveur, par exemple après un ajout fait depuis un autre onglet. |
-| **Suspendre les visuels / Reprendre les visuels** | Suspend ou reprend l’animation sans interrompre la musique. Le choix est mémorisé (également dans les Paramètres). La réduction des mouvements système reste prioritaire. |
+
+### Les visualisations
+
+![Visualisation Butterchurn pendant la lecture, et catalogue des visuels](images/16-visualisations.png)
+
+En haut de la bibliothèque, des visuels animés réagissent à la piste que vous écoutez : graves, médiums, aigus et attaques de la musique. Ils n'utilisent pas le micro, et rien n'est envoyé au serveur.
+
+| Réglage | Effet |
+|---|---|
+| **Visualisation** | **Fond réactif** (par défaut : le fond de la page s'anime), **Butterchurn** (17 presets inspirés de MilkDrop), **ISF** (8 shaders créés pour le projet), ou **Désactivé**. Butterchurn et ISF s'affichent dans un panneau, et s'animent dès qu'une piste est en lecture. |
+| **Preset** / **Shader** | Choisit le visuel dans le mode Butterchurn ou ISF. |
+| **Changer toutes les 30 s** | Butterchurn uniquement : passe d'un preset à l'autre avec un fondu. |
+| **Détail** | ISF uniquement : finesse des motifs. |
+| **Intensité** | Force des effets : à zéro, le fond réactif et les shaders ISF ne réagissent plus à la musique. Pour Butterchurn, elle règle l'opacité du visuel. |
+| **Sensibilité** | Réaction plus ou moins vive aux variations de la musique, sans changer le volume. |
+| **Réglages par défaut** | Remet l'intensité et la sensibilité à leur valeur de départ. |
+| **Suspendre les visuels / Reprendre les visuels** | Arrête ou relance l'animation sans interrompre la musique. Le choix est mémorisé (même réglage que dans les Paramètres). |
+| **Vue immersive** | Affiche le panneau en plein écran. **Échap** ou **Fermer la vue immersive** pour revenir. |
+
+Le **Catalogue des visuels** (à déplier) montre une image de chacun des 25 visuels. Filtrez-les par **ambiance** (calme ou énergique), ajoutez-les à vos **favoris** (mémorisés dans ce navigateur), puis cliquez sur **Afficher** pour en lancer un.
+
+> Si votre système demande de réduire les animations, les visuels restent coupés. Sur un ordinateur sans carte graphique, ils peuvent ralentir la page : suspendez-les.
 
 ---
 
@@ -235,7 +256,7 @@ Les réglages s'appliquent **immédiatement**, sur toutes les pages. Ils sont en
 | **Thème** | Clair, Sombre, ou Selon le système (l'application suit alors le réglage clair/sombre de votre ordinateur, même s'il change en cours de route) |
 | **Couleur d'accent** | Vert sapin, Bleu, Violet ou Cuivre : couleur de l'en-tête, des boutons et des liens |
 | **Taille du texte** | Normale, Grande ou Très grande : toute l'interface s'agrandit |
-| **Animer le fond de la bibliothèque** | Active ou coupe le fond animé (même réglage que le bouton de la bibliothèque) |
+| **Animer le fond de la bibliothèque** | Active ou suspend les visualisations (même réglage que le bouton **Suspendre les visuels** de la bibliothèque) |
 
 **Rétablir l'apparence par défaut** remet ces quatre réglages à zéro, sans toucher à ceux de la bibliothèque.
 
@@ -281,7 +302,7 @@ Vous êtes ensuite déconnecté et renvoyé vers la page de connexion. La même 
 - L'application est **utilisable au clavier** : la touche Tab parcourt les contrôles, et Entrée ou Espace les active.
 - Les messages de succès et d'erreur sont **annoncés aux lecteurs d'écran**, et les erreurs le sont en priorité.
 - Les curseurs annoncent leur valeur (« 0:03.4 », « 35 % »…), et le niveau d'entrée est exposé comme une jauge.
-- Si votre système demande de **réduire les animations**, le fond animé est coupé automatiquement.
+- Si votre système demande de **réduire les animations**, les visualisations sont coupées automatiquement.
 - Dans les **Paramètres**, la **taille du texte** agrandit toute l'interface, et le **thème sombre** réduit l'éblouissement. Ces deux réglages respectent les contrastes de lecture (WCAG AA).
 - Dans les boîtes de confirmation d'une action destructive, le focus est placé sur **Annuler** : un appui involontaire sur Entrée ne supprime rien.
 - La page en cours est signalée dans la navigation (soulignement marqué et `aria-current="page"`).

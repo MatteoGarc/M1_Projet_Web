@@ -240,7 +240,7 @@ sudo bash deploy/install.sh        # le domaine est mémorisé
 
 Plusieurs points de la [checklist](#checklist-de-mise-en-production) restent ouverts. C'est acceptable pour une démonstration, pas pour un service ouvert au public :
 
-- **Le compte de démonstration reste actif**, avec des identifiants publiés dans le dépôt. Pour le protéger sans toucher au code, connectez-vous avec, changez son mot de passe dans **Paramètres**, puis transmettez le nouveau au correcteur. Le backend ne recrée ce compte que s'il n'existe plus.
+- **Le compte de démonstration reste actif**, avec des identifiants publiés dans le dépôt. La page de connexion propose son email, mais le mot de passe doit être tapé. Pour le protéger sans toucher au code, connectez-vous avec, changez son mot de passe dans **Paramètres**, puis transmettez le nouveau au correcteur. Le backend ne recrée ce compte que s'il n'existe plus.
 - Les routes de connexion n'ont **pas de limitation de débit**.
 - Le CORS reste ouvert à toutes les origines. Comme les tokens sont envoyés dans l'en-tête `Authorization` et non dans des cookies, un autre site ne peut pas agir au nom d'un utilisateur connecté.
 

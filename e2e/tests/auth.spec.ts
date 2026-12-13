@@ -43,8 +43,10 @@ test.describe('Authentification', () => {
     await expect(page.getByRole('heading', { name: 'Backing tracks', level: 1 })).toBeVisible();
   });
 
-  test('le compte de démonstration fonctionne (identifiants pré-remplis)', async ({ page }) => {
+  test('le compte de démonstration fonctionne (mot de passe à saisir)', async ({ page }) => {
     await page.goto('/login');
+    await expect(page.getByLabel('Mot de passe')).toHaveValue('');
+    await page.getByLabel('Mot de passe').fill('Demo1234!');
     await page.getByRole('button', { name: 'Se connecter' }).click();
     await expect(page).toHaveURL(/\/tracks$/);
   });

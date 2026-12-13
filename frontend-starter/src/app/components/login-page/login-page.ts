@@ -18,7 +18,7 @@ export class LoginPageComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.email],
     }),
-    password: new FormControl('Demo1234!', {
+    password: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required],
     }),
