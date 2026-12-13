@@ -1,7 +1,7 @@
 # Architecture de Guitar Practice Cloud
 
 Ce document décrit l'organisation technique du projet : les blocs qui le composent, leurs échanges et les technologies utilisées.
-Pour la présentation générale et l'équipe, voir le [`README.md`](README.md). Pour le détail des routes, voir [`API_CONTRACT.md`](API_CONTRACT.md). Les limites de cette architecture et les pistes d'évolution sont dans [`docs/LIMITES.md`](docs/LIMITES.md), et sa mise en production dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
+Pour la présentation générale et l'équipe, voir [`PRESENTATION.md`](PRESENTATION.md). Pour le détail des routes, voir [`API_CONTRACT.md`](API_CONTRACT.md). Les limites de cette architecture et les pistes d'évolution sont dans [`docs/LIMITES.md`](docs/LIMITES.md), et sa mise en production dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 
 ## Vue d'ensemble
 

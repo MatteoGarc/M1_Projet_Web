@@ -1,12 +1,12 @@
 # Frontend Angular de Guitar Practice Cloud
 
 Application Angular 22 de Guitar Practice Cloud : authentification, bibliothèque de pistes, export, visualisations audio, enregistreur multipiste et paramètres.
-Pour la vue d'ensemble du projet, voir le [README principal](../README.md). Pour l'architecture détaillée, voir [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+Pour la vue d'ensemble du projet, voir [`PRESENTATION.md`](../PRESENTATION.md). Pour l'architecture détaillée, voir [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Prérequis
 
 - Node.js ≥ 22.12 et npm
-- Le backend démarré sur le port 3000 (voir [`../backend`](../backend) et le [README principal](../README.md#démarrage-rapide))
+- Le backend démarré sur le port 3000 (voir [`../backend`](../backend) et le [démarrage rapide de PRESENTATION.md](../PRESENTATION.md#démarrage-rapide))
 
 ## Commandes
 
